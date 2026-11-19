@@ -183,7 +183,8 @@ public static class Validador
 
         // Aceptaciones explícitas del usuario sobre alertas bloqueantes de este asiento.
         for (var k = 0; k < locales.Count; k++)
-            if (locales[k].BloqueaGeneracion && op.Aceptaciones.FirstOrDefault(x => x.Codigo == locales[k].Codigo && x.Asiento == clave) is { } ac)
+            // «M1» (asiento sin mes) no se puede aceptar: sin mes no hay fecha para escribir el asiento.
+            if (locales[k].BloqueaGeneracion && locales[k].Codigo != "M1" && op.Aceptaciones.FirstOrDefault(x => x.Codigo == locales[k].Codigo && x.Asiento == clave) is { } ac)
                 locales[k] = locales[k] with { Resolucion = ResolucionAlerta.Aceptada, ResueltaPor = ac.Usuario };
 
         var lineas = new List<LineaCalculada>(efectivas.Count);
