@@ -1,4 +1,4 @@
-# TAREA 00180 — Asientos para el estudio contable
+﻿# TAREA 00180 — Asientos para el estudio contable
 
 Herramienta que lee planillas Excel con asientos armados por el área contable, las valida y genera un TXT con
 separador TAB para importar en **Holistor Contable** («Archivo Único de Movimientos», una columna Debe y otra Haber),
@@ -56,6 +56,10 @@ así, y los tests de aceptación los fijan:
 6. **Se agrega «M1» (asiento sin mes), bloqueante.** El bloque del ejercicio anterior queda antes del primer marcador de mes y no tiene mes, pero no
    se registra. Un asiento a registrar sin mes no tiene fecha para el TXT, así que bloquea.
 
+7. **El TXT coincide con el que ya recibió el estudio, salvo los centavos.** (E5, 19/11/2026) Comparado línea por línea contra los cuatro TXT hechos a mano:
+   DEVENGAMIENTOS sale **idéntico byte por byte**; BANCOS difiere solo en las 3 líneas donde el proceso manual ajustó un centavo (líneas 592, 633 y 841 del archivo) y
+   VARIOS en 1 (línea 289, DEUDORES POR VENTAS de VENTAS 07/2026), tanto en 05–08 como en 05–09. Todo lo demás —fechas, numeración 0001–0140, conceptos, importes,
+   CRLF y Windows-1252— es idéntico. Esas 4 diferencias son consecuencia directa de no arreglar centavos y están fijadas en las pruebas.
 Consecuencia en los criterios de aceptación de §7: la versión anterior del Excel de BANCOS sigue dando **15 alertas A1**,
 ahora de severidad *Advertencia*, y el TXT se genera igual con esas 15 líneas sin cuenta. Los códigos que figuran en §7
 para COMAFI BURSATIL, SANTANDER VALORES, etc. eran los que el contador agregó al Excel; la herramienta no los asigna.

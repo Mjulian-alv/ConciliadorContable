@@ -166,7 +166,11 @@ public static class GeneradorTxt
     /// <summary>«BANCOS FCE 2027.xlsx» con 05/2026 a 08/2026 → «BANCOS FCE 2027 05-2026 a 08-2026.txt» (§3). Sin caracteres que Windows no admita.</summary>
     public static string NombreSugerido(string nombreOrigen, Mes desde, Mes hasta)
     {
-        var baseNombre = Path.GetFileNameWithoutExtension(nombreOrigen ?? "");
+        // Se toma el último tramo de la ruta y se quita la extensión a mano: Path.GetFileNameWithoutExtension trata «:» como separador de unidad
+        // en Windows y «a:b.xlsx» quedaba en «b». Recién después se reemplazan los caracteres que Windows no admite en un nombre.
+        var baseNombre = (nombreOrigen ?? "").Split('\\', '/').Last();
+        var punto = baseNombre.LastIndexOf('.');
+        if (punto > 0) baseNombre = baseNombre[..punto];
         foreach (var c in Path.GetInvalidFileNameChars()) baseNombre = baseNombre.Replace(c, '_');
         baseNombre = baseNombre.Trim();
         if (baseNombre.Length == 0) baseNombre = "Asientos";
