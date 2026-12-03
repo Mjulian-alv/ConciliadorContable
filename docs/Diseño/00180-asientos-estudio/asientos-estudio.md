@@ -151,7 +151,7 @@ asientos.Generaciones (                       -- una fila por TXT generado
     Parametros    NVARCHAR(MAX) NOT NULL,   -- JSON: meses elegidos, codificación, formato de fecha, numeración
     Asientos INT NOT NULL,  Lineas INT NOT NULL,
     TotalDebe DECIMAL(19,2) NOT NULL,  TotalHaber DECIMAL(19,2) NOT NULL,
-    ArchivoTxt NVARCHAR(260) NOT NULL,  HashTxt CHAR(64) NOT NULL )
+    ArchivoTxt NVARCHAR(400) NOT NULL,  HashTxt CHAR(64) NOT NULL )     -- 400 y no 260: se guarda la ruta completa; FechaHora es DATETIME2(0) (al segundo)
 -- A16: índice por (HashExcel, Parametros) para detectar «ya se generó»
 
 asientos.GeneracionAlertas (                  -- todas las alertas de esa generación
@@ -197,7 +197,7 @@ Una etapa = una pasada con tests y un commit chico. Después de cada una, se inf
 | E3 | Parser VARIOS (dos formatos de mes, notas, bloque de ejercicio anterior) | 3 | 05–08: 93/581; 05–09: 98/600 |
 | E4 | Validador A1–A13 y A15, descuadres de centavo informados (A5 y A6), detector de tipo y selección de meses | 4, 5 | 3 A5 en BANCOS, 4 A6 de 0,01 en DEVENGAMIENTOS, 15 A1 (advertencias) con la versión vieja |
 | E5 | `GeneradorTxt`, numeración, validaciones globales previas | 6 | Totales exactos de §7 y formato byte a byte |
-| E6 | Schema `asientos`, configuración, historial, A16 | 7, 8 | Test de persistencia y de «ya generado» |
+| E6 | Schema `asientos`, configuración, historial, A16; además la validación del archivo subido (`ArchivoSubido`) y el guardado del TXT que no pisa sin confirmar (`GuardadorTxt`) | 6, 7, 8 | Test de persistencia y de «ya generado» con una base LocalDB desechable; archivo con macros, con contraseña, dañado y «zip bomb» rechazados |
 | E7 | Pantallas en `Conciliador.Web` + permiso en el menú | 1-8 | Recorrido real con los tres Excel |
 | E8 | `docs/asientos-estudio/README.md` (cómo agregar un tipo de planilla, catálogo de alertas, configuración) y exportación del listado de alertas | 5, 8 | — |
 

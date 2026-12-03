@@ -31,6 +31,9 @@ public readonly record struct Mes(int Anio, int Numero) : IComparable<Mes>
     /// <summary>«05-2026»: el prefijo del concepto en BANCOS y el nombre de hoja en DEVENGAMIENTOS.</summary>
     public string TextoGuion => Numero.ToString("00", CultureInfo.InvariantCulture) + "-" + Anio.ToString(CultureInfo.InvariantCulture);
 
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - «2026-05»: el mes tal como se guarda en el historial (ordena bien como texto) y en el JSON de parámetros.
+    public string TextoIso => Anio.ToString("0000", CultureInfo.InvariantCulture) + "-" + Numero.ToString("00", CultureInfo.InvariantCulture);
+
     public int CompareTo(Mes otro) => Anio != otro.Anio ? Anio.CompareTo(otro.Anio) : Numero.CompareTo(otro.Numero);
 
     public override string ToString() => Texto;

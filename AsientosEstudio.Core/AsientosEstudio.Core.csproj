@@ -9,5 +9,10 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="ClosedXML" Version="0.105.0" />
+    <!-- Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Acceso a datos del schema asientos: la conexión común (Conciliador.Comun) y Dapper, la misma versión que el Agrupador. -->
+    <PackageReference Include="Dapper" Version="2.1.89" />
+    <!-- Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Sin esto la dependencia transitiva baja System.Security.Cryptography.Pkcs 9.0.13, con vulnerabilidades conocidas (NU1902 y NU1903): se fija la 10.0.14 como en AgrupadorConceptos.Core (TAREA 00134). -->
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+    <ProjectReference Include="../Conciliador.Comun/Conciliador.Comun.csproj" />
   </ItemGroup>
 </Project>

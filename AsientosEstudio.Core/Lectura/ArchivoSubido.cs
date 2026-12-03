@@ -1,0 +1,102 @@
+// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Validación del archivo subido (§8) ANTES de abrirlo con ClosedXML: extensión .xlsx, tamaño máximo, sin macros, sin contraseña y que
+// sea de verdad un libro de Excel. Cada rechazo dice dónde, causa y arreglo (maqueta 01-carga-error). No se ejecuta nada del archivo: solo se mira el contenedor ZIP.
+using System.IO.Compression;
+
+namespace AsientosEstudio.Core;
+
+public sealed record ProblemaArchivo(string Donde, string Causa, string Arreglo)
+{
+    public string Texto => $"Dónde: {Donde}. Causa: {Causa} Arreglo: {Arreglo}";
+}
+
+public static class ArchivoSubido
+{
+    /// <summary>
+    /// Un .xlsx son bytes ZIP que se descomprimen al abrirlos: sin un tope sobre lo descomprimido, un archivo chico podría llenar la memoria («zip bomb»).
+    /// Un libro de asientos de 20 MB descomprime a mucho menos que esto.
+    /// </summary>
+    public const long TopeDescomprimidoBytes = 400L * 1024 * 1024;
+
+    private static readonly byte[] FirmaZip = { 0x50, 0x4B, 0x03, 0x04 };
+    private static readonly byte[] FirmaOle = { 0xD0, 0xCF, 0x11, 0xE0 };
+
+    /// <summary>Lista vacía = el archivo se puede abrir. Con el primer problema ya alcanza para rechazarlo; se devuelven todos los que se detecten sin abrir el libro.</summary>
+    public static IReadOnlyList<ProblemaArchivo> Validar(string? nombre, Stream contenido, long tamanoMaximoBytes)
+    {
+        var p = new List<ProblemaArchivo>();
+        var donde = string.IsNullOrWhiteSpace(nombre) ? "archivo subido" : $"archivo subido «{Path.GetFileName(nombre)}»";
+        var ext = Path.GetExtension(nombre ?? "").ToLowerInvariant();
+
+        if (ext == ".xlsm")
+            p.Add(new(donde + " (extensión .xlsm)", "los libros con macros no se procesan: una macro podría ejecutarse al abrirlos.",
+                "En Excel, Archivo → Guardar como → Libro de Excel (.xlsx) y volvé a cargarlo."));
+        else if (ext != ".xlsx")
+            p.Add(new(donde + (ext.Length > 0 ? $" (extensión {ext})" : " (sin extensión)"), "solo se aceptan libros de Excel en formato .xlsx.",
+                "En Excel, Archivo → Guardar como → Libro de Excel (.xlsx) y volvé a cargarlo."));
+
+        long largo;
+        try { largo = contenido.Length; }
+        catch (NotSupportedException) { p.Add(new(donde, "no se pudo medir el tamaño del archivo.", "Volvé a cargarlo.")); return p; }
+
+        if (largo == 0)
+        {
+            p.Add(new(donde, "el archivo está vacío.", "Verificá que se haya guardado bien y volvé a cargarlo."));
+            return p;
+        }
+        if (largo > tamanoMaximoBytes)
+        {
+            p.Add(new(donde, $"pesa {Mb(largo)} y el máximo es {Mb(tamanoMaximoBytes)}.",
+                "Quitá del libro las hojas que no hacen falta, o subí el tamaño máximo en Configuración."));
+            return p;
+        }
+        if (p.Count > 0) return p; // ya se sabe que se rechaza; no hace falta abrirlo para decir lo mismo con otras palabras
+
+        // Es un .xlsx de tamaño aceptable: se mira qué hay adentro.
+        contenido.Position = 0;
+        var cabecera = new byte[4];
+        var leidos = contenido.Read(cabecera, 0, 4);
+        contenido.Position = 0;
+
+        if (leidos == 4 && cabecera.AsSpan().SequenceEqual(FirmaOle))
+        {
+            // Un libro .xlsx protegido con contraseña se guarda como contenedor OLE cifrado, no como ZIP. Un .xls viejo con extensión cambiada también.
+            p.Add(new(donde, "el archivo está protegido con contraseña, o es un formato anterior a Excel 2007 con la extensión cambiada.",
+                "Abrilo en Excel, quitá la contraseña (Archivo → Información → Proteger libro) y guardalo como .xlsx."));
+            return p;
+        }
+        if (leidos < 4 || !cabecera.AsSpan().SequenceEqual(FirmaZip))
+        {
+            p.Add(new(donde, "no es un libro de Excel válido o está dañado.", "Abrilo en Excel; si lo abre, guardalo de nuevo como .xlsx y volvé a cargarlo."));
+            return p;
+        }
+
+        try
+        {
+            using var zip = new ZipArchive(contenido, ZipArchiveMode.Read, leaveOpen: true);
+            if (zip.Entries.Any(e => e.FullName.Equals("xl/vbaProject.bin", StringComparison.OrdinalIgnoreCase)))
+                p.Add(new(donde, "el libro contiene macros (vbaProject.bin) aunque se llame .xlsx.",
+                    "En Excel, Archivo → Guardar como → Libro de Excel (.xlsx): al guardar sin macros se eliminan."));
+            if (!zip.Entries.Any(e => e.FullName.Equals("xl/workbook.xml", StringComparison.OrdinalIgnoreCase)))
+                p.Add(new(donde, "es un archivo ZIP pero no tiene un libro de Excel adentro.", "Cargá el .xlsx con las planillas de asientos."));
+            var descomprimido = zip.Entries.Sum(e => e.Length);
+            if (descomprimido > TopeDescomprimidoBytes)
+                p.Add(new(donde, $"descomprimido ocupa {Mb(descomprimido)}, mucho más de lo razonable para un libro de asientos.", "Revisá el archivo: puede estar dañado."));
+        }
+        catch (InvalidDataException)
+        {
+            p.Add(new(donde, "no es un libro de Excel válido o está dañado.", "Abrilo en Excel; si lo abre, guardalo de nuevo como .xlsx y volvé a cargarlo."));
+        }
+        finally { try { contenido.Position = 0; } catch (NotSupportedException) { } }
+        return p;
+    }
+
+    public static IReadOnlyList<ProblemaArchivo> Validar(string? nombre, byte[] bytes, long tamanoMaximoBytes)
+    {
+        using var ms = new MemoryStream(bytes, writable: false);
+        return Validar(nombre, ms, tamanoMaximoBytes);
+    }
+
+    /// <summary>«20,0 MB» con coma decimal, sin depender de la cultura de la máquina.</summary>
+    private static string Mb(long bytes) =>
+        (bytes / 1024d / 1024d).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture).Replace('.', ',') + " MB";
+}
