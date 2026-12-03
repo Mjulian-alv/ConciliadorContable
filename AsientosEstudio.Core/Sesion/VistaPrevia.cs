@@ -34,11 +34,13 @@ public static class VistaPrevia
             .ToList();
     }
 
-    /// <summary>Los asientos de una rama (mes y, si se da, hoja), en orden de aparición, opcionalmente solo de un estado.</summary>
+    /// <summary>
+    /// Los asientos de una rama (mes y, si se da, hoja), opcionalmente solo de un estado. SIN reordenar: <see cref="ResultadoValidacion.Asientos"/> ya viene en el orden del Excel (hoja por
+    /// hoja y, dentro de cada una, de arriba hacia abajo), que es el orden de salida del TXT. Ordenar por fila los mezclaba entre hojas al ver un mes entero (se vio al probarlo en la web).
+    /// </summary>
     public static IReadOnlyList<AsientoCalculado> Asientos(ResultadoValidacion resultado, Mes? mes, string? hoja = null, EstadoVista? estado = null) =>
         resultado.Asientos
-            .Where(a => a.Origen.Mes == mes && (hoja is null || a.Origen.Hoja == hoja) && (estado is null || a.Estado == estado))
-            .OrderBy(a => a.Origen.FilaEncabezado).ToList();
+            .Where(a => a.Origen.Mes == mes && (hoja is null || a.Origen.Hoja == hoja) && (estado is null || a.Estado == estado)).ToList();
 
     /// <summary>Cuántos asientos hay por estado (para los chips «OK 136 · Advertencia 4 · Error 0 · Omitido 38»).</summary>
     public static IReadOnlyDictionary<EstadoVista, int> ContarPorEstado(ResultadoValidacion resultado)

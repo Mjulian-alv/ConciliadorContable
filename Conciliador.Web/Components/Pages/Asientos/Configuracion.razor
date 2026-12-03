@@ -1,0 +1,88 @@
+@page "/asientos/configuracion"
+@attribute [Authorize(Policy="AsientosConfig")]
+@inject AccessGuard Access
+@inject AsientosCircuito C
+@* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Configuración (maquetas 06-configuracion y 06-configuracion-error): carpeta de destino, tamaño máximo del Excel y los cuatro supuestos del TXT a confirmar con el estudio (codificación, fecha, numeración, fila de títulos). Global: este sistema no tiene empresa ni ejercicio. *@
+<PageTitle>Configuración · Asientos para el estudio</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">ASIENTOS PARA EL ESTUDIO CONTABLE</p><h1>Configuración</h1><p>Parámetros del archivo que se genera. Los valores de fábrica siguen el layout de Holistor Contable.</p></div></div>
+@if(error!=null){<div class="notice error" role="alert">@error</div>}
+@if(guardado){<div class="notice" role="status">✓ Configuración guardada.</div>}
+@if(!cargada){<p class="muted">Cargando…</p>}
+else
+{
+    @if(carpetaProbada is {Ok:false} mal)
+    {
+        <div class="notice error" role="alert"><strong>Carpeta de destino no válida.</strong><br /><strong>Dónde:</strong> Carpeta de destino · <strong>Causa:</strong> @mal.Mensaje<br /><strong>Arreglo:</strong> creala o corregí la ruta, y probá de nuevo. Mientras tanto no se puede generar a disco (la descarga sigue disponible).</div>
+    }
+    else if(carpetaProbada is {Ok:true} bien){<div class="notice" role="status">✓ @bien.Mensaje</div>}
+    <section class="panel"><div class="section-heading"><span class="step-number">1</span><div><h2>Destino y límites</h2></div></div>
+        <div class="two"><label>Carpeta de destino<input class="@(Problema("Carpeta")!=null?"err":"")" @bind="carpeta" />@if(Problema("Carpeta") is {} p1){<div class="ferr">@p1.Causa @p1.Arreglo</div>}else{<small>Se sugiere el nombre «&lt;origen&gt; &lt;mes desde&gt; a &lt;mes hasta&gt;.txt». Nunca se pisa un archivo sin confirmar.</small>}</label>
+            <label>Tamaño máximo del Excel (MB)<input type="number" min="1" max="@ConfiguracionAsientos.TamanoMaximoMBTope" class="@(Problema("Tamaño")!=null?"err":"")" @bind="mb" />@if(Problema("Tamaño") is {} p2){<div class="ferr">@p2.Causa @p2.Arreglo</div>}else{<small>Se rechazan los archivos más grandes. Solo se aceptan .xlsx.</small>}</label></div>
+        <div style="height:6px"></div><button @onclick="Probar" disabled="@ocupado">Probar carpeta</button></section>
+    <section class="panel"><div class="section-heading"><span class="step-number">2</span><div><h2>Formato del TXT</h2><p>Codificación, fecha, numeración y fila de títulos son supuestos a confirmar con el estudio: por eso son configurables.</p></div></div>
+        <div class="grid3"><label>Codificación<select @bind="codificacion"><option value="@CodificacionTxt.Windows1252">Windows-1252 (ANSI)</option><option value="@CodificacionTxt.Utf8">UTF-8</option></select><small>Los conceptos llevan acentos. La otra opción es UTF-8.</small></label>
+            <label>Formato de fecha<select @bind="formatoFecha"><option value="@FormatoFechaTxt.DdMmAaaa">dd/mm/aaaa</option><option value="@FormatoFechaTxt.AaaaMmDd">aaaammdd</option></select><small>Alternativa: aaaammdd.</small></label>
+            <label>Numeración de asientos<select @bind="numeracion"><option value="@NumeracionAsientos.CorrelativoGlobal">Correlativo global, no se reinicia</option><option value="@NumeracionAsientos.ReiniciaPorFecha">Reinicia en cada fecha</option></select><small>Alternativa: reiniciar por fecha («número de orden dentro de la fecha» del layout).</small></label></div>
+        <div style="height:14px"></div>
+        <div class="grid3"><label>Fila de títulos<select @bind="filaDeTitulos"><option value="@false">No</option><option value="@true">Sí</option></select><small>El layout de Holistor no la lleva.</small></label>
+            <label>Fin de línea<select disabled><option>CRLF</option></select><small>Fijo: lo exige el formato.</small></label>
+            <label>Decimales<select disabled><option>2, half-up por línea</option></select><small>Fijo: se calcula con decimal.</small></label></div></section>
+    <div class="sum"><span></span><span class="actions"><button @onclick="Descartar" disabled="@ocupado">Descartar cambios</button><button class="primary" @onclick="Guardar" disabled="@ocupado">Guardar configuración</button></span></div>
+}
+@code {
+    bool cargada,ocupado,guardado;
+    string? error;
+    string carpeta="";
+    int mb;
+    CodificacionTxt codificacion;
+    FormatoFechaTxt formatoFecha;
+    NumeracionAsientos numeracion;
+    bool filaDeTitulos;
+    IReadOnlyList<ProblemaConfiguracion> problemas=Array.Empty<ProblemaConfiguracion>();
+    (bool Ok,string Mensaje)? carpetaProbada;
+    protected override async Task OnInitializedAsync()=>await Cargar();
+    async Task Cargar()
+    {
+        try
+        {
+            var c=await Task.Run(ConfiguracionStorage.Obtener);
+            Aplicar(c);C.Config=c;
+            carpetaProbada=await Task.Run(()=>ConfiguracionAsientos.ProbarCarpeta(c.CarpetaDestino));
+            // Con la carpeta bien no se muestra el aviso verde al entrar, solo después de «Probar carpeta».
+            if(carpetaProbada is {Ok:true})carpetaProbada=null;
+            error=null;
+        }
+        catch(Exception){error="No se pudo leer la configuración. Probá de nuevo; si sigue, avisá a sistemas.";}
+        cargada=true;problemas=Array.Empty<ProblemaConfiguracion>();
+    }
+    void Aplicar(ConfiguracionAsientos c){carpeta=c.CarpetaDestino;mb=c.TamanoMaximoMB;codificacion=c.Codificacion;formatoFecha=c.FormatoFecha;numeracion=c.Numeracion;filaDeTitulos=c.FilaDeTitulos;}
+    ConfiguracionAsientos Actual()=>new(){CarpetaDestino=(carpeta??"").Trim(),TamanoMaximoMB=mb,Codificacion=codificacion,FormatoFecha=formatoFecha,Numeracion=numeracion,FilaDeTitulos=filaDeTitulos};
+    ProblemaConfiguracion? Problema(string campo)=>problemas.FirstOrDefault(p=>p.Campo.StartsWith(campo));
+    async Task Probar()
+    {
+        ocupado=true;guardado=false;
+        var ruta=(carpeta??"").Trim();
+        carpetaProbada=await Task.Run(()=>ConfiguracionAsientos.ProbarCarpeta(ruta));
+        ocupado=false;
+    }
+    async Task Guardar()
+    {
+        guardado=false;error=null;ocupado=true;
+        try
+        {
+            await Access.Require("AsientosConfig");
+            var nueva=Actual();
+            problemas=await Task.Run(()=>ConfiguracionStorage.Guardar(nueva));
+            if(problemas.Count==0)
+            {
+                C.Config=nueva;guardado=true;
+                var probada=await Task.Run(()=>ConfiguracionAsientos.ProbarCarpeta(nueva.CarpetaDestino));
+                carpetaProbada=probada.Ok?null:probada;
+            }
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        catch(Exception){error="No se pudo guardar la configuración. Probá de nuevo; si sigue, avisá a sistemas.";}
+        finally{ocupado=false;}
+    }
+    async Task Descartar(){guardado=false;await Cargar();}
+}

@@ -1,0 +1,154 @@
+@inject AccessGuard Access
+@inject AsientosCircuito C
+@inject IJSRuntime JS
+@* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Paso 4 (maquetas 04-resumen, 04-resumen-generado y 04-resumen-error): lo que va a contener el TXT, las validaciones globales, los avisos de «ya se generó» (A16) y de archivo existente, y el guardado. Nada se escribe hasta que se confirma. *@
+@if(C.Resultado is {} g)
+{
+    <div class="stats"><div>Asientos<strong>@g.Asientos.ToString("N0")</strong></div><div>Líneas<strong>@g.Lineas.ToString("N0")</strong></div><div>Total Debe<strong>@AsientosVista.Importe(g.TotalDebe)</strong></div><div>Total Haber<strong>@AsientosVista.Importe(g.TotalHaber)</strong></div><div>Diferencia<strong>@AsientosVista.Dif(g.TotalDebe-g.TotalHaber)</strong></div></div>
+    <section class="panel"><div class="section-heading"><div><h2>Listo para enviar al estudio contable</h2></div></div>
+        <div class="notice" role="status"><strong>✓ @(g.SoloDescarga?"Archivo generado y descargado.":"Archivo generado y guardado.")</strong> Quedó registrado en el <a href="asientos/historial">historial</a> con el usuario, los parámetros y las alertas.</div>
+        @if(g.AvisoHistorial!=null){<div class="notice warn" role="alert">@g.AvisoHistorial</div>}
+        @if(g.SoloDescarga){<div class="notice warn" role="status">El archivo <strong>no se guardó en la carpeta de destino</strong>: solo se descargó. Si se pierde, hay que generarlo de nuevo.</div>}
+        <dl class="kv"><dt>Archivo</dt><dd>@g.Ruta</dd><dt>Tamaño</dt><dd>@AsientosVista.Tamano(g.Tamano) · @g.Lineas.ToString("N0") líneas · @g.Codificacion · CRLF</dd>
+            <dt>SHA-256 del TXT</dt><dd><span class="hash">@g.HashTxt</span></dd><dt>SHA-256 del Excel</dt><dd><span class="hash">@g.HashExcel</span></dd>
+            <dt>Generado</dt><dd>@g.FechaHora.ToString("dd/MM/yyyy HH:mm") · @g.Usuario</dd></dl>
+        <div class="actions" style="margin-top:16px"><button class="primary" @onclick="Descargar">⬇ Descargar TXT</button><button @onclick="ExportarAlertas">Exportar alertas (CSV)</button><a class="button" href="asientos/historial">Ver en el historial</a><button @onclick="Otro">Generar otro</button></div>
+        @if(error!=null){<div class="notice error" role="alert" style="margin-top:12px">@error</div>}
+    </section>
+}
+else if(txt==null)
+{
+    <p class="muted">Preparando el resumen…</p>
+}
+else
+{
+    var plan=txt.Plan;
+    var v=C.Sesion!.Validacion!;
+    var sinCuenta=v.De("A1").Count();
+    var centavos=v.Alertas.Count(a=>a.Codigo is "A5" or "A6"&&a.Severidad==Severidad.Advertencia);
+    var aceptadas=v.Alertas.Count(a=>a.Resolucion==ResolucionAlerta.Aceptada);
+    <div class="stats"><div>Asientos<strong>@plan.Asientos.Count.ToString("N0")</strong></div><div>Líneas<strong>@plan.CantidadLineas.ToString("N0")</strong></div><div>Total Debe<strong>@AsientosVista.Importe(plan.TotalDebe)</strong></div><div>Total Haber<strong>@AsientosVista.Importe(plan.TotalHaber)</strong></div><div>Diferencia<strong>@AsientosVista.Dif(plan.Diferencia)</strong></div></div>
+    @if(sinCuenta>0){<div class="notice warn" role="status"><strong>@sinCuenta @(sinCuenta==1?"línea va a salir":"líneas van a salir") con la cuenta vacía (A1)</strong>, en @v.De("A1").Select(a=>a.Asiento).Distinct().Count() asientos. El estudio va a tener que completarlas. <button class="link" @onclick="VerAlertas">Ver las líneas</button></div>}
+    @if(txt.LineasConCaracteresReemplazados>0){<div class="notice warn" role="status"><strong>@txt.LineasConCaracteresReemplazados líneas tienen un carácter que Windows-1252 no puede escribir</strong> y sale como «?». Cambiá la codificación a UTF-8 en Configuración si el estudio la acepta.</div>}
+    @if(previa!=null)
+    {
+        <section class="panel"><div class="section-heading"><div><h2>Antes de generar</h2></div></div>
+            <div class="notice" role="status"><strong>A16 · Este Excel ya se generó antes con los mismos parámetros.</strong><br />@previa.FechaHora.ToString("dd/MM/yyyy HH:mm") por @previa.Usuario · meses @previa.MesDesde a @previa.MesHasta · @previa.Asientos asientos · SHA-256 del TXT <span class="hash">@AsientosVista.HashCorto(previa.HashTxt)</span> · <a href="asientos/historial">ver en el historial</a><br />Generarlo de nuevo puede duplicar el envío al estudio.</div>
+            <label class="check"><input type="checkbox" @bind="confirmaDuplicado" /> Entiendo que ya se generó y quiero generarlo de nuevo</label></section>
+    }
+    <div class="two">
+        <section class="panel"><div class="section-heading"><div><h2>Validaciones globales</h2><p>Se corren antes de escribir el archivo.</p></div></div>
+            <ul class="checks">@foreach(var x in txt.Validaciones){<li class="@(x.Ok?(x.Detalle.Contains("sin ajustar")?"w":""):"no")">@x.Nombre: @x.Detalle</li>}</ul></section>
+        <section class="panel"><div class="section-heading"><div><h2>Alertas de esta generación</h2></div></div>
+            <dl class="kv"><dt>Bloqueantes</dt><dd>@v.Alertas.Count(a=>a.Severidad==Severidad.Bloqueante)@(aceptadas>0?$" · {aceptadas} aceptadas por un usuario":"")</dd><dt>Advertencias</dt><dd>@v.Alertas.Count(a=>a.Severidad==Severidad.Advertencia)@(sinCuenta+centavos>0?$" · {sinCuenta} líneas sin cuenta y {centavos} asientos con 0,01 de diferencia":"")</dd><dt>Informativas</dt><dd>@v.Alertas.Count(a=>a.Severidad==Severidad.Informativa)@(v.Asientos.Count(a=>a.Origen.Estado==EstadoAsiento.InformativoExcluido)>0?$" · {v.Asientos.Count(a=>a.Origen.Estado==EstadoAsiento.InformativoExcluido)} informativos excluidos":"")</dd></dl>
+            <p class="note"><button class="link" @onclick="VerAlertas">Ver el detalle</button> · todas quedan en el historial y se pueden exportar a CSV.</p></section>
+    </div>
+    <section class="panel"><div class="section-heading"><div><h2>Qué va a contener el TXT</h2><p>Origen: @C.Sesion.NombreArchivo · SHA-256 <span class="hash">@AsientosVista.HashCorto(C.Sesion.HashExcel)</span></p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Mes</th><th>Fecha de los asientos</th><th class="numeric">Asientos</th><th class="numeric">Líneas</th><th>Numeración</th></tr></thead><tbody>
+        @foreach(var m in plan.PorMes()){<tr><td>@m.Fecha.ToString("MM/yyyy")</td><td>@m.Fecha.ToString("dd/MM/yyyy")</td><td class="numeric">@m.Asientos</td><td class="numeric">@m.Lineas.ToString("N0")</td><td>@m.NumeroDesde.ToString("0000") – @m.NumeroHasta.ToString("0000")</td></tr>}
+        </tbody></table></div></section>
+    <section class="panel"><div class="section-heading"><div><h2>Destino</h2></div></div>
+        @if(carpeta.Ok==false){<div class="notice error" role="alert"><strong>No se puede guardar en la carpeta de destino.</strong> @carpeta.Mensaje <a href="asientos/configuracion">Ir a Configuración</a>. Mientras tanto podés descargar el archivo sin guardarlo en la carpeta.</div>}
+        <div class="two"><label>Carpeta de destino<input value="@C.Config.CarpetaDestino" readonly /></label>
+            <label>Nombre del archivo<input class="@(errNombre!=null?"err":"")" @bind="nombre" @bind:after="NombreCambio" />@if(errNombre!=null){<div class="ferr">@errNombre</div>}</label></div>
+        <p class="note">@DescripcionFormato() Se cambia en <a href="asientos/configuracion">Configuración</a>.</p>
+        @if(conflicto)
+        {
+            <div class="notice error" role="alert" style="margin-top:14px"><strong>Ya existe un archivo con ese nombre en la carpeta de destino:</strong> @nombre. No se pisa sin confirmar.</div>
+            <div class="actions"><button @onclick="() => Generar(SiYaExiste.Pisar,false)" disabled="@ocupado">Pisar el archivo existente</button><button class="primary" @onclick="() => Generar(SiYaExiste.OtroNombre,false)" disabled="@ocupado">Guardar con otro nombre «@GuardadorTxt.NombreLibre(C.Config.CarpetaDestino,NombreConExtension())»</button><button @onclick="CancelarConflicto">Cancelar</button></div>
+        }
+        @if(error!=null){<div class="notice error" role="alert" style="margin-top:12px">@error</div>}
+    </section>
+    <div class="sum"><span>Se va a generar <strong>1</strong> archivo con <strong>@plan.CantidadLineas.ToString("N0")</strong> líneas. Nada se escribe hasta que lo confirmes.</span>
+        <span class="actions"><button @onclick="VerAlertas">← Alertas</button>@if(carpeta.Ok==false){<button @onclick="() => Generar(SiYaExiste.NoGuardar,true)" disabled="@ocupado">Descargar sin guardar en la carpeta</button>}<button class="primary" disabled="@(ocupado||carpeta.Ok==false||conflicto)" @onclick="() => Generar(SiYaExiste.NoGuardar,false)">@(ocupado?"Generando…":"Generar TXT")</button></span></div>
+}
+@code {
+    [Parameter] public EventCallback Cambio { get; set; }
+    ResultadoTxt? txt;
+    Generacion? previa;
+    (bool? Ok,string Mensaje) carpeta=(null,"");
+    string nombre="";
+    string? error,errNombre;
+    bool confirmaDuplicado,conflicto,ocupado;
+    protected override async Task OnInitializedAsync()
+    {
+        if(C.Resultado!=null||C.Sesion?.Validacion==null)return;
+        var s=C.Sesion;
+        var opciones=C.Config.ComoOpcionesTxt();
+        try{txt=await Task.Run(()=>s.Generar(opciones));}
+        catch(InvalidOperationException){C.Paso=AsientosCircuito.PasoAlertas;await Cambio.InvokeAsync();return;} // todavía hay bloqueantes
+        nombre=s.NombreSugerido();
+        var parametros=s.Parametros(opciones);
+        try{previa=await Task.Run(()=>HistorialStorage.BuscarPrevia(s.HashExcel,parametros));}catch(Exception){previa=null;}
+        var probada=await Task.Run(()=>ConfiguracionAsientos.ProbarCarpeta(C.Config.CarpetaDestino));
+        carpeta=(probada.Ok,probada.Mensaje);
+        conflicto=false;
+    }
+    string DescripcionFormato()=>$"{(C.Config.Codificacion==CodificacionTxt.Utf8?"UTF-8":"Windows-1252 (ANSI)")} · fin de línea CRLF · fecha {(C.Config.FormatoFecha==FormatoFechaTxt.AaaaMmDd?"aaaammdd":"dd/mm/aaaa")} · {(C.Config.FilaDeTitulos?"con":"sin")} fila de títulos · numeración {(C.Config.Numeracion==NumeracionAsientos.ReiniciaPorFecha?"que reinicia por fecha":"correlativa global")}.";
+    string NombreConExtension()=>nombre.Trim().EndsWith(".txt",StringComparison.OrdinalIgnoreCase)?nombre.Trim():nombre.Trim()+".txt";
+    void NombreCambio(){errNombre=null;conflicto=false;error=null;}
+    async Task VerAlertas(){C.Paso=AsientosCircuito.PasoAlertas;await Cambio.InvokeAsync();}
+    void CancelarConflicto(){conflicto=false;}
+    async Task Otro(){C.Reiniciar();await Cambio.InvokeAsync();}
+    async Task Generar(SiYaExiste modo,bool soloDescarga)
+    {
+        if(txt?.Bytes==null||ocupado)return;
+        error=null;errNombre=null;
+        if(previa!=null&&!confirmaDuplicado){error="Este Excel ya se generó con los mismos parámetros. Marcá «Entiendo que ya se generó…» si querés generarlo de nuevo.";return;}
+        var archivo=NombreConExtension();
+        if(archivo.Length<5||archivo.IndexOfAny(Path.GetInvalidFileNameChars())>=0||archivo!=Path.GetFileName(archivo)){errNombre="El nombre no es válido: no puede llevar carpetas ni caracteres que Windows no admite.";return;}
+        ocupado=true;
+        try
+        {
+            var usuario=await Access.RequireUser("AsientosGenerar");
+            var s=C.Sesion!;
+            var bytes=txt.Bytes;
+            string ruta;
+            if(soloDescarga)ruta="(solo descarga) "+archivo;
+            else
+            {
+                var r=await Task.Run(()=>GuardadorTxt.Guardar(C.Config.CarpetaDestino,archivo,bytes,modo));
+                if(!r.Ok){if(r.YaExistia&&modo==SiYaExiste.NoGuardar){conflicto=true;}else error=r.Error;return;}
+                ruta=r.Ruta!;
+            }
+            var ahora=DateTime.Now;ahora=new DateTime(ahora.Year,ahora.Month,ahora.Day,ahora.Hour,ahora.Minute,ahora.Second);
+            var plan=txt.Plan;
+            int id=0;string? aviso=null;
+            try
+            {
+                id=await Task.Run(()=>HistorialStorage.Registrar(new NuevaGeneracion(usuario,s.NombreArchivo,s.HashExcel,s.Parametros(C.Config.ComoOpcionesTxt()),plan.Asientos.Count,plan.CantidadLineas,plan.TotalDebe,plan.TotalHaber,ruta,txt.HashTxt!,s.Validacion!.Alertas,ahora)));
+            }
+            catch(Exception){aviso=soloDescarga?"No se pudo registrar la generación en el historial. Descargá el archivo y avisá a sistemas.":"El archivo se guardó, pero no se pudo registrar en el historial. Avisá a sistemas: queda sin rastro de auditoría.";}
+            C.Resultado=new ResultadoGeneracion(id,Path.GetFileName(ruta.Replace("(solo descarga) ","")),ruta,soloDescarga,plan.Asientos.Count,plan.CantidadLineas,plan.TotalDebe,plan.TotalHaber,
+                C.Config.Codificacion==CodificacionTxt.Utf8?"UTF-8":"Windows-1252",txt.HashTxt!,s.HashExcel,usuario,ahora,bytes,aviso);
+            if(soloDescarga)await Descargar();
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        catch(Exception){error="No se pudo generar el archivo. Probá de nuevo; si sigue, avisá a sistemas.";}
+        finally{ocupado=false;await Cambio.InvokeAsync();}
+    }
+    async Task Descargar()
+    {
+        if(C.Resultado==null)return;
+        try
+        {
+            await Access.Require("AsientosGenerar");
+            using var stream=new MemoryStream(C.Resultado.Contenido);using var referencia=new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("downloadFile",C.Resultado.NombreArchivo,referencia);
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        catch(Exception){error="No se pudo descargar el archivo. Probá de nuevo.";}
+    }
+    async Task ExportarAlertas()
+    {
+        try
+        {
+            await Access.Require("AsientosGenerar");
+            var bytes=ExportadorAlertas.ACsv(C.Sesion!.Validacion!.Alertas);
+            using var stream=new MemoryStream(bytes);using var referencia=new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("downloadFile","Alertas "+Path.GetFileNameWithoutExtension(C.Sesion.NombreArchivo)+".csv",referencia);
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        catch(Exception){error="No se pudo exportar el listado. Probá de nuevo.";}
+    }
+}

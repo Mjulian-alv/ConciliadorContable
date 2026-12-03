@@ -1,0 +1,54 @@
+/* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 1-8 - Estilos propios de «Asientos para el estudio contable». Salen de las maquetas aprobadas (docs/Diseño/00180-asientos-estudio/);
+   el resto (paneles, tablas, pasos, avisos, diálogos) ya está en app.css y no se repite. */
+.drop{border:2px dashed #9fc3c0;border-radius:12px;background:#f7fbfb;padding:46px 20px;text-align:center;position:relative}
+.drop .big{font-size:38px;color:#65918e;line-height:1}.drop h2{margin:10px 0 4px}.drop p{color:var(--muted);margin:0 0 14px}
+.drop.err{border-color:#d9776a;background:#fff8f6}.drop.over{border-color:var(--teal);background:#ecf7f4}
+.drop input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.file{display:flex;align-items:center;gap:14px;justify-content:space-between;border:1px solid #cfe0de;border-left:4px solid var(--teal);border-radius:7px;background:#fff;padding:14px 18px}
+.file b{font-size:15px}.file small{margin:2px 0 0}
+.mono{font-family:Consolas,"Courier New",monospace;font-size:12px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chip{border:1px solid #cbd6dc;border-radius:16px;background:#fff;padding:5px 12px;font-size:12px;font-weight:600;color:#3d5563;cursor:pointer;min-height:0;display:inline-block}
+.chip.on{background:#153445;border-color:#153445;color:#fff}.chip i{font-style:normal;font-weight:400;opacity:.8;margin-left:4px}
+.cards3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.tipo{border:1px solid var(--line);border-radius:8px;padding:14px 16px;background:#fff}
+.tipo.on{border:2px solid var(--teal);background:#ecf7f4;padding:13px 15px}
+.tipo b{display:block;font-size:14px;margin-bottom:3px}.tipo span{font-size:12px;color:var(--muted);line-height:1.5}
+.tipo em{font-style:normal;font-size:10px;font-weight:700;color:#157a70;letter-spacing:.8px}
+.meses{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
+.mes{border:1px solid var(--line);border-radius:8px;padding:13px 15px;background:#fff;display:block}
+.mes label{flex-direction:row;align-items:center;gap:9px;font-size:14px}.mes small{margin:6px 0 0 25px;line-height:1.55}
+.mes.warn{background:#fff8e6;border-color:#e3c27a}
+.tree{font-size:13px}.tree .m{font-weight:700;padding:8px 6px;color:#153445;display:flex;justify-content:space-between;cursor:pointer;border-radius:5px}
+.tree .h{padding:6px 6px 6px 22px;display:flex;justify-content:space-between;border-radius:5px;color:#3d5563;cursor:pointer}
+.tree .h.sel,.tree .m.sel{background:#dff0ee;font-weight:700;color:#0e4f4a}.tree .c{color:var(--muted);font-variant-numeric:tabular-nums}
+.tree .dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-left:7px}
+.dot.ok{background:#4aa87a}.dot.w{background:#e0a23a}.dot.e{background:#d9604f}.dot.o{background:#b8c4ca}
+.vp{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;align-items:start}
+.crumbs{font-size:12px;color:var(--muted);margin:0 0 6px}.crumbs b{color:#153445}
+.sev{display:inline-block;border-radius:4px;padding:4px 8px;font-size:10px;font-weight:700;letter-spacing:.4px;white-space:nowrap}
+.sev.b{background:#fde7e3;color:#a2392a}.sev.a{background:#fff1d7;color:#9c6920}.sev.i{background:#e6eef5;color:#3b5f7c}
+.est{font-size:11px;font-weight:600}.est.ok{color:#24764f}.est.a{color:#9c6920}.est.o{color:#6c7b84}.est.b{color:#a2392a}
+tr.adv td{background:#fffaf0}tr.bloq td{background:#fff6f4}tr.inf td{background:#f8fafc}
+.banner{display:flex;align-items:center;justify-content:space-between;gap:18px;border-radius:8px;padding:14px 18px;margin:0 0 18px;font-size:13px}
+.banner.ok{background:#eaf6ef;border:1px solid #b9dcc8;color:#1f5e3f}.banner.bad{background:#fff1ed;border:1px solid #efc4b8;color:#923d2b}
+.banner.warn{background:#fff8e6;border:1px solid #e3c27a;color:#6f5013}.banner b{font-size:14px}
+.notice.warn{background:#fff8e6;border-color:#e3c27a;color:#6f5013}
+.checks{list-style:none;margin:0;padding:0;display:grid;gap:9px;font-size:13px}
+.checks li::before{content:"✓";color:#24764f;font-weight:700;margin-right:9px}
+.checks li.no::before{content:"✕";color:#a2392a}.checks li.w::before{content:"⚠";color:#9c6920}
+.kv{display:grid;grid-template-columns:200px 1fr;gap:9px 14px;font-size:13px;align-items:baseline}.kv dt{color:var(--muted)}.kv dd{margin:0;font-weight:600;word-break:break-all}
+.txt{background:#16222a;color:#d6e4ea;border-radius:7px;padding:14px 16px;font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.75;white-space:pre;overflow:auto}
+.txt i{font-style:normal;color:#e8b04a}
+.opt{border:1px solid var(--line);border-radius:8px;padding:13px 15px;margin-bottom:10px;display:block}
+.opt.on{border:2px solid var(--teal);background:#f2f9f8;padding:12px 14px}
+.opt label{flex-direction:row;align-items:flex-start;gap:10px;font-size:13px}.opt small{margin-left:26px;line-height:1.55}
+.tick{color:#24764f;font-weight:700}
+.vacio{text-align:center;padding:54px 20px;color:var(--muted)}.vacio .big{font-size:42px;color:#a9c4c2}.vacio h2{color:#2c4857}
+.mini{font-size:11px;color:var(--muted)}.right{text-align:right}
+.hash{font-family:Consolas,monospace;font-size:12px;background:#f0f4f6;border-radius:4px;padding:3px 7px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.kbd{font-size:11px;background:#eef3f5;border:1px solid #d6e0e5;border-radius:4px;padding:1px 6px}
+.adj{background:#fff1d7;border-radius:3px;padding:1px 5px;font-weight:700;color:#8a5a14}
+button.link{background:none;border:0;color:var(--teal);padding:0;min-height:0;font-weight:600;cursor:pointer}button.link:hover{text-decoration:underline;background:none}
+@media(max-width:1100px){.vp{grid-template-columns:1fr}.cards3,.two{grid-template-columns:1fr}.kv{grid-template-columns:1fr}}

@@ -11,6 +11,8 @@ public static class MenuPrincipal
 {
     public const string ModArca = "ARCA CLIENTE";
     public const string ModAgrupador = "AGRUPADOR DE CONCEPTOS";
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7,8 - Módulo nuevo: asientos para el estudio contable.
+    public const string ModAsientos = "ASIENTOS PARA EL ESTUDIO";
     public static readonly IReadOnlyList<Acceso> Accesos = new Acceso[]
     {
         new(ModArca, "arca-comprobantes", "⇄", "Comprobantes", "Conciliá los comprobantes de ARCA contra el sistema por perfil y CUIT.", "/arca/comprobantes", "ArcaOffline", true),
@@ -24,6 +26,10 @@ public static class MenuPrincipal
         new(ModAgrupador, "agr-interna", "↔", "Conciliación interna", "Conciliá débitos contra créditos propios dentro del extracto.", "/agrupador/conciliacion-interna", "AgrConciliacionInterna", true, true),
         new(ModAgrupador, "agr-cuentas", "#", "Cuentas contables", "Catálogo de cuentas importado del sistema y sus conceptos.", "/agrupador/cuentas", "AgrCuentasContables", true, true),
         new(ModAgrupador, "agr-conceptos", "◇", "Conceptos estándar", "Cada concepto estándar puede tener una cuenta contable.", "/agrupador/conceptos", "AgrCuentasContables", true, true, false),
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7,8 - Guardan el historial en la base: sin ella (demostración) no funcionan.
+        new(ModAsientos, "asi-generar", "⇪", "Generar asientos", "Cargá la planilla del área contable, revisá las alertas y generá el TXT para Holistor Contable.", "/asientos/generar", "AsientosGenerar", true, true),
+        new(ModAsientos, "asi-historial", "☰", "Historial de generaciones", "Qué se generó, cuándo, por quién y con qué alertas.", "/asientos/historial", "AsientosGenerar", true, true),
+        new(ModAsientos, "asi-config", "⚙", "Configuración", "Carpeta de destino, codificación, formato de fecha y numeración del TXT.", "/asientos/configuracion", "AsientosConfig", true, true),
     };
     public static IEnumerable<Acceso> Visibles(ClaimsPrincipal usuario) => Accesos.Where(a => Permisos.Tiene(usuario, a.Permiso));
     public static EstadoAcceso Estado(Acceso acceso, ClaimsPrincipal usuario, bool demostracion)

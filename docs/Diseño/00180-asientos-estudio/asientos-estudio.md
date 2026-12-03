@@ -60,6 +60,27 @@ así, y los tests de aceptación los fijan:
    DEVENGAMIENTOS sale **idéntico byte por byte**; BANCOS difiere solo en las 3 líneas donde el proceso manual ajustó un centavo (líneas 592, 633 y 841 del archivo) y
    VARIOS en 1 (línea 289, DEUDORES POR VENTAS de VENTAS 07/2026), tanto en 05–08 como en 05–09. Todo lo demás —fechas, numeración 0001–0140, conceptos, importes,
    CRLF y Windows-1252— es idéntico. Esas 4 diferencias son consecuencia directa de no arreglar centavos y están fijadas en las pruebas.
+   **Verificado también de punta a punta en la web (E7, 03/12/2026):** cargando el BANCOS real, el archivo que genera la aplicación tiene los mismos 63.621 bytes y 965 líneas que el del estudio
+   y difiere solo en esas 3 líneas.
+8. **A11 y M1 no se pueden aceptar.** (E7) El prompt dice que toda bloqueante se puede aceptar explícitamente. Aceptar A11 (importe sin valor calculado) equivaldría a leer la celda como cero
+   en silencio, que es justo lo que la alerta evita; M1 (sin mes) no deja fecha para escribir el asiento. Las dos solo se arreglan corrigiendo el Excel. Las demás bloqueantes
+   (A2 sin forma de código, A4, A6 mayor a 0,01) sí admiten «generar igual» y queda registrado quién (`Alerta.Aceptable`).
+
+### Desvíos de la implementación respecto de las maquetas (E7)
+
+Las pantallas siguen las maquetas. Lo que difiere, y por qué:
+
+| Maqueta | Qué se hizo distinto |
+|---|---|
+| `02-vista-previa-error` | No lleva «Reintentar lectura»: releer el mismo archivo da el mismo resultado. Queda «Cargar otro archivo» (y «Cambiar archivo»). Además muestra lo que tiene escrito cada celda a corregir |
+| `03c-descuadre-origen` | El diálogo lo usan también las otras bloqueantes aceptables (A2 inválido, A4): sin Debe/Haber/Diferencia, con la causa de la alerta. Solo A6 muestra los totales |
+| `04-resumen-generado`, `05-historial` | Sin «Abrir carpeta» ni «Descargar» desde el historial: la web corre en el servidor y no abre carpetas ni lee archivos del disco a partir de un valor de la base. El TXT está en la carpeta de destino; en el resultado de la generación sí hay «Descargar TXT» |
+| `06-configuracion-error` | Se agrega «Descargar sin guardar en la carpeta» en el resumen cuando la carpeta no sirve (la maqueta dice que «la descarga sigue disponible»). Esa generación queda en el historial como `(solo descarga)` |
+| `05-historial` | La columna Debe / Haber muestra el Haber debajo solo cuando difieren (los centavos informados) |
+| Todas | Los números de los ejemplos eran ilustrativos: en la web salen de la planilla real (BANCOS: 32, 37, 37 y 34 asientos por mes; 90 alertas: 4 advertencias y 86 informativas) |
+
+Un usuario sin el permiso de una pantalla vuelve al ingreso, como en el resto de los módulos de la web.
+
 Consecuencia en los criterios de aceptación de §7: la versión anterior del Excel de BANCOS sigue dando **15 alertas A1**,
 ahora de severidad *Advertencia*, y el TXT se genera igual con esas 15 líneas sin cuenta. Los códigos que figuran en §7
 para COMAFI BURSATIL, SANTANDER VALORES, etc. eran los que el contador agregó al Excel; la herramienta no los asigna.

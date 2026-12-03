@@ -149,6 +149,19 @@ public sealed class SesionAsientos
         return meses.Count == 0 ? GeneradorTxt.NombreSugerido(NombreArchivo, default, default) : GeneradorTxt.NombreSugerido(NombreArchivo, meses[0], meses[^1]);
     }
 
+    /// <summary>
+    /// Lo que hay escrito en una celda del Excel de origen: la fórmula con su «=», el error de Excel o el texto/número. Es lo que se le muestra al usuario en la alerta A11 para que
+    /// encuentre la celda a corregir (columna 1 = A).
+    /// </summary>
+    public string ContenidoDeCelda(string hoja, int fila, int columna)
+    {
+        var c = Crudo.Hojas.FirstOrDefault(h => h.Nombre == hoja)?.Celda(fila, columna);
+        if (c is null) return "";
+        if (c.Formula is { Length: > 0 } f) return f.StartsWith('=') ? f : "=" + f;
+        if (c.Error is not null) return c.Error;
+        return c.Texto ?? c.Numero?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "";
+    }
+
     // ------------------------------------------------------------------ internos
     private void Revalidar() =>
         Validacion = Validador.Validar(Libro!, new OpcionesValidacion { Meses = MesesElegidos, RangoHabitual = RangoHabitual, Aceptaciones = _aceptaciones.ToList() });

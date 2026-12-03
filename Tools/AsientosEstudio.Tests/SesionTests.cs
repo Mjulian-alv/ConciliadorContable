@@ -177,6 +177,15 @@ static class SesionTests
             Afirmar.Igual(2, arbol[0].Asientos); Afirmar.Igual(EstadoVista.Ok, arbol[0].Peor);
             Afirmar.Igual(EstadoVista.Error, arbol[1].Peor, "junio tiene un bloqueante"); Afirmar.Igual(EstadoVista.Ok, arbol[1].Hojas[0].Peor); Afirmar.Igual(EstadoVista.Error, arbol[1].Hojas[1].Peor);
         });
+        test("Vista previa: al ver un mes entero los asientos salen hoja por hoja (orden del Excel) y no mezclados por fila; los números del TXT van de menor a mayor", () =>
+        {
+            // Dos hojas con asientos en las mismas filas: ordenar solo por fila los intercalaba (MUNICIPAL, BBVA, MUNICIPAL, BBVA).
+            var s = Abrir(Bancos(("MUNICIPAL", new[] { Cuadra("05/2026"), Cuadra("05/2026") }), ("BBVA", new[] { Cuadra("05/2026"), Cuadra("05/2026") })));
+            var mes = VistaPrevia.Asientos(s.Validacion!, May);
+            Afirmar.Igual("MUNICIPAL,MUNICIPAL,BBVA,BBVA", string.Join(",", mes.Select(a => a.Origen.Hoja)));
+            var n = VistaPrevia.Numeros(s.Plan(new OpcionesTxt()));
+            Afirmar.Igual("1,2,3,4", string.Join(",", mes.Select(a => n[a.Clave])));
+        });
         test("Vista previa: el peor estado — Error pesa más que Advertencia, esa más que OK, y los omitidos no cuentan salvo que todo esté omitido", () =>
         {
             Afirmar.Igual(EstadoVista.Error, VistaPrevia.Peor(new[] { EstadoVista.Ok, EstadoVista.Error, EstadoVista.Advertencia, EstadoVista.Omitido }));

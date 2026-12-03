@@ -23,6 +23,29 @@ public static class ExportadorAlertas
         return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
     }
 
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - El historial exporta las alertas tal como quedaron guardadas, no las de una validación en curso.
+    private static readonly string[] ColumnasRegistradas =
+        { "Severidad", "Código", "Mensaje", "Hoja", "Mes", "Asiento", "Fila del Excel", "Cuenta", "Detalle", "Estado", "Resuelta por", "Resuelta en" };
+
+    public static byte[] ACsv(IEnumerable<AlertaRegistrada> alertas)
+    {
+        var sb = new StringBuilder();
+        sb.Append(string.Join(';', ColumnasRegistradas)).Append("\r\n");
+        foreach (var a in alertas)
+            sb.Append(string.Join(';', new[]
+            {
+                Campo(a.Severidad), Campo(a.Codigo), Campo(a.Mensaje), Campo(a.Hoja), Campo(a.Mes), Campo(a.Asiento), Campo(a.Fila?.ToString(System.Globalization.CultureInfo.InvariantCulture)),
+                Campo(a.Cuenta), Campo(a.Detalle), Campo(EstadoRegistrada(a)), Campo(a.ResueltaPor), Campo(a.ResueltaEn?.ToString("dd/MM/yyyy HH:mm", System.Globalization.CultureInfo.InvariantCulture)),
+            })).Append("\r\n");
+        return new UTF8Encoding(encoderShouldEmitUTF8Identifier: true).GetPreamble().Concat(Encoding.UTF8.GetBytes(sb.ToString())).ToArray();
+    }
+
+    /// <summary>Una alerta guardada con resolución «Ninguna» solo pudo quedar así si no bloqueaba: se informó.</summary>
+    public static string EstadoRegistrada(AlertaRegistrada a) => a.Resolucion switch
+    {
+        "Aceptada" => "Aceptada", "Normalizada" => "Normalizada", "Ignorada" => "Ignorada", _ => "Informada",
+    };
+
     /// <summary>Lo que dice la columna «Estado»: abierta, resuelta sola, ignorada o aceptada por alguien.</summary>
     public static string EstadoTexto(Alerta a) => a.Resolucion switch
     {

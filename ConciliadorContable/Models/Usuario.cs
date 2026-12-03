@@ -46,7 +46,9 @@ namespace ConciliadorContable.Models
             "AgrConciliacionInterna",
             "AgrClaveMaestra", // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 3 - Definir y cambiar la clave maestra del blindaje
             // Fecha: 21/09/2026 - TAREA: 00041 - Linea: 3, 4 - Modulo nuevo: conciliacion de percepciones y retenciones
-            "ArcaPyR"
+            "ArcaPyR",
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7,8 - Modulo nuevo: asientos para el estudio contable (generar y configurar)
+            "AsientosGenerar", "AsientosConfig"
         };
 
         public static readonly Dictionary<string, string> NombresModulos = new()
@@ -61,6 +63,8 @@ namespace ConciliadorContable.Models
             ["AgrConciliacionInterna"] = "Agrupador - Conciliación Interna",
             ["AgrClaveMaestra"]     = "Agrupador - Clave maestra del blindaje", // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 3
             ["ArcaPyR"]             = "ARCA - Percepciones y Retenciones",
+            ["AsientosGenerar"]     = "Asientos para el estudio - Generar e historial", // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7
+            ["AsientosConfig"]      = "Asientos para el estudio - Configuración", // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8
         };
     }
 }
