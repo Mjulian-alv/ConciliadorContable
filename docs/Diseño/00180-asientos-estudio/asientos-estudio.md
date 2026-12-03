@@ -228,7 +228,7 @@ Una etapa = una pasada con tests y un commit chico. Después de cada una, se inf
 - **Criterios de aceptación de §7 con los tres Excel reales**, y tests unitarios para lo que lista el prompt: meses en
   los dos formatos, encabezado vs. nota, normalización de códigos, redondeo half-up, descuadres de centavo (A5/A6), último día del
   mes (incluido febrero bisiesto), numeración sin huecos y formato exacto de línea (11 columnas, CRLF, cp1252).
-- **Los TXT que ya se generaron a mano** (`D:\DESARROLLOS CONTABLE\HOMOLOGADOR\ASIENTO CONTABLE ESTUDIO\*.txt`) sirven
+- **Los TXT que ya se generaron a mano** (`C:\DESARROLLOS CONTABLE\HOMOLOGADOR\ASIENTO CONTABLE ESTUDIO\*.txt`) sirven
   de **oráculo**: la salida de la herramienta se compara contra ellos, línea a línea, antes de dar una etapa por buena.
 - **Los Excel reales no se commitean** (decisión D3): los tests de aceptación los leen de una ruta configurable y se
   saltan, avisando, si no están. Los tests unitarios usan planillas chicas armadas en el propio test.
@@ -241,7 +241,7 @@ Una etapa = una pasada con tests y un commit chico. Después de cada una, se inf
 | D2 | Supuestos que el prompt pide dejar configurables y confirmar: formato de fecha, regla de numeración, codificación, fila de títulos | Por defecto lo del prompt: `dd/mm/aaaa`, correlativo global que no se reinicia, cp1252, sin fila de títulos. Los cuatro, configurables |
 | D3 | Los tres Excel y los TXT son **datos contables reales** y el repo se versiona en uno público (lo dice `Conciliador.Comun/SqlDb.cs`) | **No commitearlos.** Ruta configurable para los tests de aceptación; fixtures sintéticos para los unitarios |
 | D4 | Configuración «por empresa/ejercicio»: el repo no tiene esos conceptos | Global por ahora. Si más adelante aparece el concepto, se agrega una columna de ámbito |
-| D5 | El prompt sugiere carpeta de destino `D:\DESARROLLOS CONTABLE\HOMOLOGADOR\ASIENTO CONTABLE ESTUDIO`. Desde la web, el servidor escribe en **su** disco, no en el de quien navega | Guardar en la carpeta configurada del servidor **y** ofrecer la descarga del TXT. A confirmar dónde corre la web |
+| D5 | El prompt sugiere carpeta de destino `C:\DESARROLLOS CONTABLE\HOMOLOGADOR\ASIENTO CONTABLE ESTUDIO`. Desde la web, el servidor escribe en **su** disco, no en el de quien navega | Guardar en la carpeta configurada del servidor **y** ofrecer la descarga del TXT. A confirmar dónde corre la web |
 | D6 | Ruta de la guía: el prompt sugiere `docs/asientos-estudio/`; las reglas del repo y de `~/.claude/CLAUDE.md` dicen `docs/Diseño/NNNNN-<modulo>/` | `docs/Diseño/00180-asientos-estudio/` (esta carpeta); el README final sí va en `docs/asientos-estudio/` (E8) |
 
 ## Flujograma

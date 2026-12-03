@@ -1,7 +1,7 @@
 # Fecha: 21/09/2026 - TAREA: 00041 - Linea: 2, 3, 4 - Extrae filas reales de julio 2026 para las maquetas (datos-ejemplo.json)
 import pandas as pd, re, io, os, html
-B=r'D:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN'
-OUT=r'D:\Sistemas\ConciliadorContable\docs\Diseño\00041-conciliacion-pyr\_fuente'
+B=r'C:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN'
+OUT=r'C:\Sistemas\ConciliadorContable\docs\Diseño\00041-conciliacion-pyr\_fuente'
 def ar(x): 
     s=f'{abs(x):,.2f}'.replace(',','X').replace('.',',').replace('X','.'); return ('-' if x<0 else '')+s
 def nz(s): d=re.sub(r'\D','',str(s)).lstrip('0'); return d or '0'

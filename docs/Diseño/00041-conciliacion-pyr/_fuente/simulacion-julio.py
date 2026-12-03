@@ -4,8 +4,8 @@
 import io, json, re, unicodedata
 import pandas as pd
 
-B = r'D:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN'
-OUT = r'D:\Sistemas\ConciliadorContable\docs\Diseño\00041-conciliacion-pyr\_fuente\simulacion-julio.json'
+B = r'C:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN'
+OUT = r'C:\Sistemas\ConciliadorContable\docs\Diseño\00041-conciliacion-pyr\_fuente\simulacion-julio.json'
 
 def nz(s):
     d = re.sub(r'\D', '', str(s)).lstrip('0')

@@ -412,7 +412,7 @@ def resumen_base(generado=False, error=False):
              '<li>Fechas válidas: último día real de cada mes (31/05, 30/06, 31/07, 31/08/2026)</li><li>Numeración correlativa 0001–0140, sin huecos ni repeticiones</li></ul>')
     alert = ('<dl class="kv"><dt>Bloqueantes</dt><dd>0</dd><dt>Advertencias</dt><dd>19 · 15 líneas sin cuenta, 3 con 0,01 de diferencia y 1 fila ignorada</dd><dt>Informativas</dt><dd>2 · 38 informativos excluidos</dd></dl>'
              '<p class="note"><a href="#">Ver el detalle</a> · todas quedan en el historial y se pueden exportar a CSV.</p>')
-    dest = ('<div class="two"><label>Carpeta de destino<input value="D:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE ESTUDIO" readonly></label>'
+    dest = ('<div class="two"><label>Carpeta de destino<input value="C:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE ESTUDIO" readonly></label>'
             '<label>Nombre del archivo<input value="BANCOS FCE 2027 05-2026 a 08-2026.txt"' + (' class="err"' if error else '') + '></label></div>'
             '<p class="note">Windows-1252 (ANSI) · fin de línea CRLF · fecha dd/mm/aaaa · sin fila de títulos · numeración correlativa global. Se cambia en <a href="#">Configuración</a>.</p>')
     return kp, meses, valid, alert, dest
@@ -432,7 +432,7 @@ def m04_resumen():
 def m04_generado():
     kp, meses, valid, alert, dest = resumen_base()
     ok = (aviso("<b>✓ Archivo generado y guardado.</b> Quedó registrado en el <a href='#'>historial</a> con el usuario, los parámetros y las alertas.")
-          + '<dl class="kv"><dt>Archivo</dt><dd>D:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE ESTUDIO\\BANCOS FCE 2027 05-2026 a 08-2026.txt</dd>'
+          + '<dl class="kv"><dt>Archivo</dt><dd>C:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE ESTUDIO\\BANCOS FCE 2027 05-2026 a 08-2026.txt</dd>'
             '<dt>Tamaño</dt><dd>76,4 KB · 965 líneas · Windows-1252 · CRLF</dd>'
             '<dt>SHA-256 del TXT</dt><dd><span class="hash">7a41c9d0e85f3b26a1d94c07b8e2f5a364d19c0b7e8a2f53d1c6b9047a8e3f52</span></dd>'
             '<dt>SHA-256 del Excel</dt><dd><span class="hash">9f3c1d84b0a27e65c3d1f9a8e4b70c52d6a1e93f8b47c20d5e6a91b3c8f4a71e</span></dd>'
@@ -485,7 +485,7 @@ def m05_vacio():
 
 # ================================================================ 06 · CONFIGURACIÓN
 def config(error=False):
-    carpeta = "D:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE" if error else "D:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE ESTUDIO"
+    carpeta = "C:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE" if error else "C:\\DESARROLLOS CONTABLE\\HOMOLOGADOR\\ASIENTO CONTABLE ESTUDIO"
     err_c = "La carpeta no existe o el servicio no tiene permiso de escritura." if error else ""
     estado = ('<div class="notice error"><b>Carpeta de destino no válida.</b><br><b>Dónde:</b> Carpeta de destino · <b>Causa:</b> la ruta no existe o el usuario del servicio no puede escribir en ella.<br>'
               '<b>Arreglo:</b> creala o corregí la ruta, y probá de nuevo. Mientras tanto no se puede generar a disco (la descarga sigue disponible).</div>') if error else ""

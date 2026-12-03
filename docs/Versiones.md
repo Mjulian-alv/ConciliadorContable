@@ -1,0 +1,16 @@
+# Versiones de Conciliador Contable
+
+Número de versión `MAYOR.MENOR.PARCHE`, con **una sola fuente**: `Directory.Build.props` (la comparten el escritorio, la web y las librerías).
+Se ve en la pantalla de ingreso de la web y del escritorio, en el pie de la web y en `GET api/version` (anónimo; informa también la versión de la base).
+La versión de la base está en `dbo.VersionSistema`; la aplicación la registra al arrancar, y avisa si la base está más nueva que el programa o si no pudo escribirla.
+
+**Reglas** (convención general):
+
+- El número **sólo sube al publicar, y sólo si hubo cambios** desde la última versión publicada. Compilar, commitear o mergear no lo cambia; si se pide publicar sin cambios nuevos, se vuelve a publicar la misma versión.
+- PARCHE = correcciones · MENOR = funcionalidad nueva o cualquier cambio que necesite un script de base · MAYOR = incompatible.
+- Si la versión necesita scripts de base, se arma un `Actualizacion_X.Y.Z.sql` idempotente que termina registrando la versión (están en `docs/sql/` y se entregan junto a lo publicado).
+- Al publicar: commit con la versión y tag `vX.Y.Z`; `docs/Historial.md` anota qué versión quedó publicada.
+
+| Versión | Fecha | TAREAS | Script de base | Qué incluye |
+|---|---|---|---|---|
+| 1.0.0 | 03/12/2026 | 00252 (y todo lo anterior: primera versión numerada) | `docs/sql/Actualizacion_1.0.0.sql` | Primera versión numerada. Incluye el módulo «Asientos para el estudio contable» (00180, sólo web), la baja de movimientos que sólo frena un par conciliado (00181) y las máscaras de comprobante de PyR (00192). El esquema de las tres schemas (`bancos`, `arca`, `asientos`) lo crea la aplicación al arrancar; el script sólo crea `dbo.VersionSistema` y registra la versión. |

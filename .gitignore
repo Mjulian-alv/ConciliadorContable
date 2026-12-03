@@ -44,3 +44,9 @@ Thumbs.db
 
 # Scratch del flujo SDD (no versionar)
 .superpowers/
+
+# Fecha: 03/12/2026 - TAREA: 00252 - Linea: 1 - Lo que genera la publicación (carpetas publicadas, paquetes .rar y la copia del script de base) vive en output/ y no se versiona; el script está en docs/sql/.
+output/publish-web/
+output/publish-winforms/
+output/*.rar
+output/*.sql

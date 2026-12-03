@@ -32,7 +32,7 @@ se construye con el botón **CONCILIAR** visible pero deshabilitado.
 
 ## Archivos de ejemplo (julio 2026)
 
-Ruta: `D:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN\`
+Ruta: `C:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN\`
 
 | Archivo | Formato real | Contenido |
 |---|---|---|

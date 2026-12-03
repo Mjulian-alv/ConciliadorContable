@@ -23,7 +23,7 @@ DET y CON no se tocan.
 - **No hay arnés de tests** en el proyecto: la verificación de cada tarea es
   `dotnet build LiquidacionesAuditar/LiquidacionesAuditar.csproj -c Debug` (0 errores) +
   el escenario manual indicado.
-- **Git no está inicializado** en `D:\Sistemas\ConciliadorContable`. Los pasos de commit
+- **Git no está inicializado** en `C:\Sistemas\ConciliadorContable`. Los pasos de commit
   asumen que se corrió `git init` antes. Si no se quiere versionar, omitir los pasos de commit.
 
 ---

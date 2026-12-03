@@ -715,13 +715,13 @@ Captura: docs/Diseno/00067-carpeta-arca/ejemplo.jpg. Checkout original sin cambi
 Salida Release actualizada e iniciada con configuración real del escritorio. Login HTTPS
 y recursos web HTTP 200; formulario abierto en navegador en https://localhost:5085/account/login.
 
-## TAREA 00068 — 06/10/2026 — Traslado del worktree ArcaCliente a D:\Codex
+## TAREA 00068 — 06/10/2026 — Traslado del worktree ArcaCliente a C:\Codex
 
-1. Trasladar el trabajo web aislado a D:\Codex y conservar rama e historial.
+1. Trasladar el trabajo web aislado a C:\Codex y conservar rama e historial.
 
-El worktree Git está en D:\Codex\arca-web\ConciliadorContable, rama codex/arca-web,
+El worktree Git está en C:\Codex\arca-web\ConciliadorContable, rama codex/arca-web,
 commit 5b46918. El worktree anterior se archivó después de verificar que no tenía
-cambios pendientes. El original D:\Sistemas\ConciliadorContable conserva su rama y
+cambios pendientes. El original C:\Sistemas\ConciliadorContable conserva su rama y
 checkout. Se restauraron las dependencias y se reinició el host web desde D:, con login
 HTTPS 200 en https://localhost:5085/account/login.
 
@@ -747,7 +747,7 @@ navegador desde nuevo perfil hasta la carga de archivos, con CUIT de ejemplo.
 28 pruebas de servicios correctas y compilación web sin errores. Captura de la
 validación: docs/Diseno/00069-perfil-proveedor/cuit-requerido.jpg.
 
-Salida Release actualizada en D:\Codex. Login HTTPS 200 en https://localhost:5085/account/login.
+Salida Release actualizada en C:\Codex. Login HTTPS 200 en https://localhost:5085/account/login.
 
 ## TAREA 00072 — 06-07/10/2026 — Percepciones y retenciones en la web
 
@@ -1354,7 +1354,7 @@ totales, vacío): 42 correctas en total. Release de `ConciliadorContable` y `Con
 
 ## TAREA 00125 — 24/10/2026 — Conciliador web bajo una subruta del Concentrador (Línea 4)
 
-**Pedido (ítem 4 del pedido «Concentrador», repo `D:\Sistemas\Concentrador`):**
+**Pedido (ítem 4 del pedido «Concentrador», repo `C:\Sistemas\Concentrador`):**
 4. Adaptar cada app para funcionar bajo subruta y aceptar la sesión del gateway. En este repo se hace sólo la parte de **subruta**, y sólo en
    `Conciliador.Web`; aceptar la sesión del gateway es Fase 2.
 
@@ -1464,7 +1464,7 @@ Sin diseño previo (no cambia pantallas ni circuito) y sin revisión de Codex. C
 5. Contrato de integración con AppHub y checklist para apps nuevas.
 6. (Después del piloto) Ofertas y luego Portal y Admin: fuera de esta tarea.
 
-Diseño aprobado en el chat: `Docs/Diseño/00140-identidad-apps/` del repo de AppHub (`D:\Sistemas\Concentrador`), con guía, contrato, flujograma y maquetas. Decisión: la web del Conciliador deja de ser solo lectura
+Diseño aprobado en el chat: `Docs/Diseño/00140-identidad-apps/` del repo de AppHub (`C:\Sistemas\Concentrador`), con guía, contrato, flujograma y maquetas. Decisión: la web del Conciliador deja de ser solo lectura
 sobre la base de usuarios (revierte lo decidido en la 00064) y solo puede crear usuarios de Microsoft y guardar su id; los permisos se asignan en el formulario de usuarios del escritorio.
 
 **Ejecutado (rama `feature/00140-identidad-apphub`):**
@@ -1646,3 +1646,30 @@ Los desvíos de las pantallas respecto de las maquetas están en la guía («Des
 (no hay «operación pendiente» persistida); el cupo de carga se mantiene mientras sube el archivo y no hay tope de celdas ni presupuesto de memoria.
 
 **No probado:** descarga de TXT/CSV desde el navegador (identidad de bytes), celular, base productiva `alvesu`, circuitos concurrentes reales, revocación de permiso en un circuito abierto, `COMMIT` perdido, y Excel de complejidad o memoria mayores. No se mergeó ni se pusheó; la publicación (release) no se generó.
+
+---
+
+## TAREA 00252 — 03/12/2026 — Publicación 1.0.0 y fuera las referencias al disco D:
+
+### Lo que se pidió
+
+> Generá la publicación y saca toda referencia al disco D que no esta mas
+
+Dos ítems: **1** generar la publicación (incluye ponerle número de versión, que el repo no tenía) y **2** sacar toda referencia al disco D:. Sin diseño previo: no hay circuito nuevo; la versión sólo agrega un texto a pantallas existentes.
+Rama `feature/00252-publicacion-y-sin-disco-d`, desde `main` (`c91f525`).
+
+### Lo que se ejecutó
+
+- Línea 1: número de versión `1.0.0` (primera versión numerada) con **una sola fuente**, `Directory.Build.props`. `Conciliador.Comun/VersionSistema.cs` expone la versión del programa y registra la de la base en `dbo.VersionSistema` (mayor/menor/parche aparte para ordenar bien: `1.10.0` > `1.9.0`);
+  si la base ya está en una versión más nueva no la baja y avisa que el programa quedó viejo; si no puede escribir, avisa con el script a correr y no impide el arranque. Se ve en la pantalla de ingreso de la web (con el aviso) y del escritorio (reemplaza el «v1.0» fijo del diseñador),
+  en el pie de la web y en `GET api/version` (anónimo: sistema, versión, versión de la base, `alDia`, aviso). La web y el escritorio registran la versión al arrancar, después de inicializar el esquema.
+  `docs/Versiones.md` (tabla de versiones y reglas), `docs/sql/Actualizacion_1.0.0.sql` (idempotente: crea `dbo.VersionSistema` y registra la 1.0.0; el resto del esquema lo crea la aplicación sola).
+  `NuGet.Config`: mapeo de `System.Security.Permissions`, `System.Windows.Extensions` y `System.Drawing.Common` (LiquidacionesAuditar no restauraba con la caché vacía, NU1100) — sin eso no se podía publicar el escritorio desde una máquina limpia.
+- Línea 1 — publicación (`output/`, fuera de git): `publish-web/` y `publish-winforms/` en Release, `ConciliadorContable-1.0.0-escritorio.rar` (68,8 MB), `ConciliadorContable-1.0.0-web.rar` (28,9 MB) y `Actualizacion_1.0.0.sql`.
+  El escritorio se publicó **sin `secrets.config`** (el `publish` lo copiaba del equipo; se sacó y se comprobó que ni la carpeta ni el `.rar` lo llevan; las contraseñas de los `.config` quedan en `DEFINIR`). Prueba de humo de la web publicada: login 200, `app.css` 200, `api/version` 1.0.0.
+- Línea 2: 38 referencias a rutas de la unidad D en 27 archivos del repo pasaron a la unidad C (`Sistemas` y `DESARROLLOS CONTABLE`, que existe en esta máquina en C, y el perfil temporal de los scripts de maquetas en `C:/Temp`), incluidas las entradas viejas de este `Historial.md` (la 00068 hablaba del worktree de `Codex`, que ya no existe: se lee en C, regla global del 20/11/2026) y `.claude/settings.local.json` (local, fuera de git). Se regeneraron con sus scripts las 11 maquetas PNG que mostraban la ruta dibujada (5 de la 00180 y 6 de la 00041; las demás maquetas no cambiaron). `git worktree prune` quitó el registro del worktree de la unidad D. La prueba «Listado SAP real del proveedor» ahora encuentra su archivo en C y corre (antes se saltaba).
+- Pruebas: `Tools/AsientosEstudio.Tests` 199 correctas con `ASIENTOS_MUESTRAS` (193 + 6 nuevas de versión, `VersionTests.cs`, contra LocalDB); `Tools/ArcaWeb.Tests` 50 correctas; `Tools/AgrupadorWeb.Tests` 89 correctas y 1 con error, **previo y ajeno** (export Excel de la 00191, falla igual en `main`).
+- Sin revisión de Codex: el cambio no tiene circuito ni pantallas nuevas (un número en pantallas existentes, una tabla de una fila y rutas en texto).
+
+**No probado:** la versión contra la base productiva `alvesu` (sólo LocalDB), el escritorio abierto (compila y publica; no se corrió la ventana de ingreso), ni la instalación de los `.rar` en un equipo limpio.
+Quedan sin cambiar a propósito los `D:` que aparecen en esta misma entrada para describir la tarea.

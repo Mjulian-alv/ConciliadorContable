@@ -50,11 +50,15 @@ var pathBase=builder.Configuration["PathBase"]?.Trim('/');if(!string.IsNullOrEmp
 // Fecha: 24/10/2026 - TAREA: 00125 - Linea: 11 - Web:ForzarHttps=false apaga HSTS y la redirección a https: detrás de AppHub la app recibe http por localhost y, sin esto, redirigiría en bucle. Por defecto queda true.
 if(!demo){app.UseExceptionHandler("/Error");if(builder.Configuration.GetValue("Web:ForzarHttps",true)){app.UseHsts();app.UseHttpsRedirection();}await ((SqlConfigurationStorage)app.Services.GetRequiredService<IWebConfigurationStore>()).Initialize();await ((SqlPyRProfileStorage)app.Services.GetRequiredService<IPyRProfileStore>()).Initialize();
     // Fecha: 14/10/2026 - TAREA: 00097 - Linea: 1 - Si la base no está migrada a fechas tipadas, el arranque se detiene con el mensaje que pide migrar.
-    AgrupadorConceptos.Data.DatabaseHelper.InitializeDatabase();}
+    AgrupadorConceptos.Data.DatabaseHelper.InitializeDatabase();
+    // Fecha: 03/12/2026 - TAREA: 00252 - Linea: 1 - Con el esquema ya inicializado se registra la versión del programa en la base (dbo.VersionSistema); si la base está más nueva o no se puede escribir, queda el aviso en el ingreso y en api/version.
+    Conciliador.Comun.VersionSistema.Registrar("Web");}
 if(demo)app.Use(async(ctx,next)=>{if(ctx.Connection.RemoteIpAddress==null||!System.Net.IPAddress.IsLoopback(ctx.Connection.RemoteIpAddress)){ctx.Response.StatusCode=403;return;}await next();});
 app.Use(async(ctx,next)=>{ctx.Response.Headers["X-Content-Type-Options"]="nosniff";ctx.Response.Headers["X-Frame-Options"]="DENY";await next();});
 // Fecha: 28/10/2026 - TAREA: 00140 - Linea: 2,3 - Antes de la autenticación: si el pedido trae una identidad válida de AppHub abre la sesión de la web.
 if(!demo)app.UseMiddleware<IdentidadAppHub>();
 app.UseAuthentication();app.UseAuthorization();app.UseRateLimiter();app.UseAntiforgery();
 app.MapStaticAssets();app.MapRazorPages().RequireRateLimiting("login");app.MapRazorComponents<App>().AddInteractiveServerRenderMode();
+// Fecha: 03/12/2026 - TAREA: 00252 - Linea: 1 - api/version: qué versión está desplegada (programa y base). Anónimo y sin datos sensibles, para saber hasta dónde está desplegado un cliente sin entrar al sistema.
+app.MapGet("/api/version",()=>Results.Json(new{sistema="Conciliador Contable",version=Conciliador.Comun.VersionSistema.Codigo,@base=Conciliador.Comun.VersionSistema.Base,alDia=Conciliador.Comun.VersionSistema.Aviso==null,aviso=Conciliador.Comun.VersionSistema.Aviso})).AllowAnonymous();
 app.Run();

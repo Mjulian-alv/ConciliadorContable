@@ -2145,7 +2145,7 @@ Contra una base real (no hay proyecto de tests):
 Agregar la fila (reemplazando el comentario `<!-- Próxima tarea: 00021 -->` por `<!-- Próxima tarea: 00022 -->` al final del archivo):
 
 ```
-| 00021 | 05/09/2026 | ConciliadorContable | 1, 2, 3, 4 | Catálogo de cuentas contables importado desde Excel/CSV del sistema legacy; asignación de cuenta contable (informativa) al perfil de banco y (efectiva) al concepto estándar, con una ventana nueva de mantenimiento (`GestionConceptosEstandarForm`) que no existía; `HomologarForm` pide la cuenta al homologar; columna `CuentaFinal` en la grilla del Procesador, editable a mano y autocompletada desde la cuenta del concepto sin pisar ediciones manuales. El ítem 5 (conciliación interna entre extractos) queda en un plan aparte bajo la misma TAREA. Detalle en `D:\Sistemas\ConciliadorContable\docs\Historial.md`. |
+| 00021 | 05/09/2026 | ConciliadorContable | 1, 2, 3, 4 | Catálogo de cuentas contables importado desde Excel/CSV del sistema legacy; asignación de cuenta contable (informativa) al perfil de banco y (efectiva) al concepto estándar, con una ventana nueva de mantenimiento (`GestionConceptosEstandarForm`) que no existía; `HomologarForm` pide la cuenta al homologar; columna `CuentaFinal` en la grilla del Procesador, editable a mano y autocompletada desde la cuenta del concepto sin pisar ediciones manuales. El ítem 5 (conciliación interna entre extractos) queda en un plan aparte bajo la misma TAREA. Detalle en `C:\Sistemas\ConciliadorContable\docs\Historial.md`. |
 ```
 
 - [ ] **Step 3: `docs/Historial.md`**

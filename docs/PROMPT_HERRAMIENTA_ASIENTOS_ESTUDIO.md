@@ -69,7 +69,7 @@ Reglas del archivo:
 - Redondeo **half-up a 2 decimales** por línea (usar `decimal`, nunca `double`). Luego aplicar la regla de centavos de la sección 6.
 - **Orden de salida:** por mes, luego por hoja (en el orden de las hojas del Excel), luego por orden de aparición del asiento. La numeración correlativa sigue ese mismo orden y **no se reinicia** entre meses ni hojas.
 - Los **asientos informativos, vacíos o en cero no se numeran** (la numeración no tiene huecos).
-- Carpeta de destino por defecto (configurable): `D:\DESARROLLOS CONTABLE\HOMOLOGADOR\ASIENTO CONTABLE ESTUDIO`. Nombre de archivo sugerido: `<nombre del origen> <mes desde> a <mes hasta>.txt`. No pisar archivos existentes sin confirmar.
+- Carpeta de destino por defecto (configurable): `C:\DESARROLLOS CONTABLE\HOMOLOGADOR\ASIENTO CONTABLE ESTUDIO`. Nombre de archivo sugerido: `<nombre del origen> <mes desde> a <mes hasta>.txt`. No pisar archivos existentes sin confirmar.
 
 Supuestos a dejar **configurables** y confirmar conmigo: formato de fecha (`dd/mm/aaaa` vs `aaaammdd`), regla de numeración (correlativo global vs. reinicio por fecha, el layout dice "número de orden dentro de la fecha"), codificación, y si va fila de títulos.
 

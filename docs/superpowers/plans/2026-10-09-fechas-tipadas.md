@@ -35,7 +35,7 @@
 
 ## Archivos y límites
 
-Rutas relativas a `D:\Sistemas\ConciliadorContable`. El parser vive en `Conciliador.Comun/Services/` para que la importación WinForms y las herramientas net8.0 usen exactamente la misma interpretación, sin dependencias de UI.
+Rutas relativas a `C:\Sistemas\ConciliadorContable`. El parser vive en `Conciliador.Comun/Services/` para que la importación WinForms y las herramientas net8.0 usen exactamente la misma interpretación, sin dependencias de UI.
 
 - Crear `Conciliador.Comun/Services/FechaBancariaParser.cs`.
 - Crear `Tools/FechasBancarias.Tests/{FechasBancarias.Tests.csproj,Program.cs,ParserTests.cs,MigracionTests.cs,ImportacionTests.cs,PresentacionTests.cs}`: ejecutable de pruebas con aserciones y salida distinta de cero si falla, consistente con los runners actuales.
