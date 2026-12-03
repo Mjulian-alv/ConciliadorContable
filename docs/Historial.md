@@ -1618,3 +1618,31 @@ Se hizo en la rama `hotfix/00181-baja-movimientos-solo-pares` (worktree aparte, 
 - Revisión de Codex: `docs/Revisiones/00192-review-1.md` (2 hallazgos, corregidos; revisó sólo una parte del diff). Queda 1 ronda disponible.
 
 **No probado:** «sólo errores» por defecto con un archivo con errores (no hay un caso en la demostración), el editor de la máscara en pantalla, el Excel abierto en Excel (sólo leído con ClosedXML) y el filtro con más de una directiva.
+
+## TAREA 00180 — 03/12/2026 — Asientos para el estudio contable (Excel → TXT para Holistor Contable)
+
+**Pedido (textual):** «Necesito crear una herramienta para exportar unos excel y convertirlos en el formato que pide el estudio contable. en docs\PROMPT_HERRAMIENTA_ASIENTOS_ESTUDIO.md te dejo todo lo que tenes que saber».
+1. Leer la planilla BANCOS. 2. Leer DEVENGAMIENTOS. 3. Leer VARIOS. 4. Detectar el tipo y elegir los meses. 5. Validaciones y catálogo de alertas (A1–A16). 6. Generar el TXT (11 columnas, TAB, CRLF, Windows-1252).
+7. Historial y auditoría. 8. Configuración y robustez.
+Decisiones del pedido: sin mapeo nombre→cuenta (la línea sin cuenta es una advertencia y el TXT sale con la cuenta vacía); las cuentas locales (`bancos.CuentasContables`) son sólo del homologador y no se leen;
+**no se arreglan centavos, sólo se informan** (A5; A6 de 0,01 advierte y no bloquea; A6 mayor bloquea y se puede aceptar). Agregadas por mí y documentadas: A11 (importe sin valor calculado) y M1 (asiento sin mes) no se pueden aceptar.
+
+**Diseño previo:** `docs/Diseño/00180-asientos-estudio/` (guía, flujograma y 20 maquetas). El flujograma y las maquetas los hizo Claude y no Codex: Codex no pudo escribir en este entorno y el usuario pidió que las hiciera Claude.
+Los desvíos de las pantallas respecto de las maquetas están en la guía («Desvíos de la implementación respecto de las maquetas (E7)»). La revisión sí fue de Codex.
+
+**Ejecutado (rama `feature/00180-asientos-estudio`, worktree `C:\Sistemas\ConciliadorContable-00180`):**
+- Líneas 1–3: `AsientosEstudio.Core` (nuevo, sin UI): lector del libro por valores guardados de las fórmulas, parsers por texto y contexto (no por número de fila) y modelo de líneas con `decimal`.
+- Línea 4: `DetectorTipo` y selección de meses; con el nombre del archivo se anuncia el rango (A9 para los meses de afuera).
+- Línea 5: `Validador` con el catálogo de alertas, aceptación explícita de bloqueantes (con quién y cuándo) y listado exportable a CSV.
+- Línea 6: plan de salida (numeración sin huecos, fechas), `GeneradorTxt` y `GuardadorTxt` (atómico, no pisa sin confirmar, pisar vale sólo para la versión vista del archivo).
+- Línea 7: schema `asientos` (`Generaciones`, `GeneracionAlertas`, `Configuracion`), A16 por hash del Excel + parámetros canónicos, y `RegistrarPublicando` (publicar y auditar en una transacción bajo candado de SQL).
+- Línea 8: configuración, validación del archivo subido (extensión, tamaño, macros, contraseña, «zip bomb» a 150 MB reales) y límite de 2 cargas simultáneas.
+- Web (`Conciliador.Web`): asistente de 4 pasos, historial y configuración; permisos `AsientosGenerar` y `AsientosConfig` (también en `Usuario.TodosLosModulos` del escritorio); `README` en `docs/asientos-estudio/`.
+- Contra los Excel reales: DEVENGAMIENTOS sale idéntico byte por byte; BANCOS difiere sólo en 3 líneas y VARIOS en 1, las de los centavos que el proceso manual ajustaba.
+- Revisión de Codex: `docs/Revisiones/00180-review-1.md` (8 hallazgos, 7 corregidos y 1 parcial) y `docs/Revisiones/00180-review-2.md` (7 hallazgos, 4 corregidos, 3 en parte). Las dos rondas están usadas.
+- Pruebas: `Tools/AsientosEstudio.Tests` 193 correctas en `es-AR` y `en-US` con `ASIENTOS_MUESTRAS`; `Tools/AgrupadorWeb.Tests` 90 correctas.
+
+**Abierto tras la ronda 2 (lo decide quien hizo el pedido):** sin exclusión entre procesos al pisar el archivo (la versión es tamaño + fecha); la compensación y el borrado del archivo nuevo no se serializan por destino; si el `COMMIT` queda incierto el archivo se conserva y se concilia a mano
+(no hay «operación pendiente» persistida); el cupo de carga se mantiene mientras sube el archivo y no hay tope de celdas ni presupuesto de memoria.
+
+**No probado:** descarga de TXT/CSV desde el navegador (identidad de bytes), celular, base productiva `alvesu`, circuitos concurrentes reales, revocación de permiso en un circuito abierto, `COMMIT` perdido, y Excel de complejidad o memoria mayores. No se mergeó ni se pusheó; la publicación (release) no se generó.

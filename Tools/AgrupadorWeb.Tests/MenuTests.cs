@@ -21,7 +21,7 @@ static class MenuTests
         test("Permisos: las cinco políticas del Agrupador y las cuatro de ARCA existen; Admin pasa todas", () =>
         {
             var admin = Usuario("Admin");
-            foreach (var p in Permisos.Arca.Concat(Permisos.Agrupador)) Check(Autoriza(admin, p), "Admin rechazado en " + p);
+            foreach (var p in Permisos.Arca.Concat(Permisos.Agrupador).Concat(Permisos.Asientos)) Check(Autoriza(admin, p), "Admin rechazado en " + p); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Admin también pasa las políticas de asientos
             // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 3 - Seis permisos del Agrupador: se suma AgrClaveMaestra
             Check(Permisos.Agrupador.Length == 6 && Permisos.Arca.Length == 4, "Cantidad de permisos");
         });
@@ -56,7 +56,7 @@ static class MenuTests
             foreach (var a in MenuPrincipal.Accesos.Where(a => a.Implementado)) Check(rutas.Contains(a.Ruta), "Falta la pantalla " + a.Ruta);
             Check(rutas.Contains("/"), "Falta el inicio");
             Check(rutas.Contains("/perfiles"), "La URL vieja /perfiles debe seguir funcionando");
-            foreach (var a in MenuPrincipal.Accesos) Check(Permisos.Arca.Concat(Permisos.Agrupador).Contains(a.Permiso), "Permiso desconocido " + a.Permiso);
+            foreach (var a in MenuPrincipal.Accesos) Check(Permisos.Arca.Concat(Permisos.Agrupador).Concat(Permisos.Asientos).Contains(a.Permiso), "Permiso desconocido " + a.Permiso); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Se suman los permisos de asientos
             Check(MenuPrincipal.Accesos.Select(a => a.Clave).Distinct().Count() == MenuPrincipal.Accesos.Count, "Claves repetidas");
         });
         test("Menú lateral: sólo lo implementado y permitido; en demostración no aparece lo que requiere base", () =>

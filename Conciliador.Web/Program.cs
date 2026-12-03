@@ -38,6 +38,8 @@ builder.Services.AddCascadingAuthenticationState();builder.Services.AddScoped<Ac
 builder.Services.AddScoped<PyRWorkspace>();
 // Fecha: 14/10/2026 - TAREA: 00097 - Linea: 2 - Estado del Procesador por circuito.
 builder.Services.AddScoped<AgrupadorWorkspace>();
+// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4,5,6 - Estado de «Generar asientos» por circuito: el archivo cargado y lo decidido sobrevive a ir a otra pantalla y volver.
+builder.Services.AddScoped<AsientosCircuito>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(o=>{o.DisconnectedCircuitRetentionPeriod=TimeSpan.FromMinutes(2);});
 builder.Services.AddRazorPages();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});

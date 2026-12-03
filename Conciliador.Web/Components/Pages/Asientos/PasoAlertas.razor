@@ -1,0 +1,116 @@
+@inject AccessGuard Access
+@inject AsientosCircuito C
+@inject IJSRuntime JS
+@* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 5 - Paso 3 (maquetas 03-alertas, 03-alertas-vacio, 03-alertas-error y 03c-descuadre-origen): las alertas con su ubicación exacta, causa y acción. Las advertencias se listan y no bloquean; solo una bloqueante sin resolver impide generar. *@
+@{
+    var s=C.Sesion!;
+    var v=s.Validacion!;
+    var bloqueantes=v.Alertas.Count(a=>a.BloqueaGeneracion);
+    var cuenta=v.Alertas.GroupBy(a=>a.Severidad).ToDictionary(g=>g.Key,g=>g.Count());
+    int N(Severidad sv)=>cuenta.GetValueOrDefault(sv);
+    var lista=v.Alertas.Where(a=>(sev==null||a.Severidad==sev)&&(codigo==""||a.Codigo==codigo)).OrderBy(a=>a.Severidad).ThenBy(a=>a.Codigo,StringComparer.Ordinal).ToList();
+    var sinCuenta=v.De("A1").Count();
+    var conBloqueantesAbiertas=bloqueantes>0;
+}
+@if(error!=null){<div class="notice error" role="alert">@error</div>}
+@if(v.Alertas.Count==0)
+{
+    <div class="banner ok"><span><b>Sin alertas.</b> La planilla no tiene nada para revisar.</span><button class="primary" @onclick="Continuar">Continuar al resumen →</button></div>
+}
+else if(conBloqueantesAbiertas)
+{
+    <div class="banner bad"><span><b>No se puede generar: @(bloqueantes==1?"hay 1 alerta bloqueante sin resolver":$"hay {bloqueantes} alertas bloqueantes sin resolver")</b>. Corregí el Excel y volvé a cargarlo@(v.Alertas.Any(a=>a.BloqueaGeneracion&&a.Aceptable)?", o aceptá explícitamente generar igual (queda registrado quién lo aceptó)":"").</span><button class="primary" disabled>Continuar al resumen →</button></div>
+}
+else
+{
+    var avisos=v.Alertas.Count(a=>a.Severidad==Severidad.Advertencia);
+    <div class="banner @(avisos>0?"warn":"ok")"><span><b>0 alertas bloqueantes: podés generar el TXT.</b>@if(sinCuenta>0){<text> Hay @sinCuenta @(sinCuenta==1?"línea sin código de cuenta: va a salir con la cuenta vacía.":"líneas sin código de cuenta: van a salir con la cuenta vacía.")</text>}@if(avisos>sinCuenta){<text> Las otras advertencias se informan y no se tocan.</text>}</span><button class="primary" @onclick="Continuar">Continuar al resumen →</button></div>
+}
+@if(v.Alertas.Count>0)
+{
+    <div class="toolbar"><div class="chips">
+        <button class="chip @(sev==null?"on":"")" @onclick="() => Filtrar(null)">Todas<i>@v.Alertas.Count</i></button>
+        <button class="chip @(sev==Severidad.Bloqueante?"on":"")" @onclick="() => Filtrar(Severidad.Bloqueante)">Bloqueantes<i>@N(Severidad.Bloqueante)</i></button>
+        <button class="chip @(sev==Severidad.Advertencia?"on":"")" @onclick="() => Filtrar(Severidad.Advertencia)">Advertencias<i>@N(Severidad.Advertencia)</i></button>
+        <button class="chip @(sev==Severidad.Informativa?"on":"")" @onclick="() => Filtrar(Severidad.Informativa)">Informativas<i>@N(Severidad.Informativa)</i></button></div>
+        <span class="actions"><select style="width:190px" aria-label="Filtrar por código de alerta" @bind="codigo"><option value="">Todos los códigos</option>@foreach(var c in v.Alertas.Select(a=>a.Codigo).Distinct().OrderBy(x=>x,StringComparer.Ordinal)){<option value="@c">@c</option>}</select>
+        <button @onclick="Exportar">Exportar listado (CSV)</button></span></div>
+    <section class="panel"><div class="section-heading"><div><h2>Alertas de @s.NombreArchivo</h2><p>Cada alerta dice dónde está (hoja, mes, asiento y fila del Excel), por qué y qué hacer. Se exportan para que el contador corrija el origen.</p></div></div>
+        <div class="table-wrap"><table><thead><tr><th>Severidad</th><th>Cód.</th><th>Alerta</th><th>Hoja</th><th>Mes</th><th>Asiento</th><th class="numeric">Fila</th><th>Detalle y causa</th><th>Estado</th><th></th></tr></thead><tbody>
+        @foreach(var a in lista)
+        {
+            var (clase,texto)=AsientosVista.Etiqueta(a.Severidad);
+            <tr class="@(a.BloqueaGeneracion?"bloq":a.Severidad==Severidad.Advertencia?"adv":a.Severidad==Severidad.Informativa?"inf":"")">
+                <td><span class="sev @clase">@texto</span></td><td>@a.Codigo</td><td>@a.Titulo</td><td>@(a.Hoja??"—")</td><td>@(a.Mes?.Texto??"—")</td><td>@(a.AsientoTexto??"—")</td><td class="numeric">@(a.Fila?.ToString()??"—")</td>
+                <td>@a.Causa@if(!string.IsNullOrEmpty(a.Detalle)){<br /><span class="mini">@a.Detalle</span>}@if(!string.IsNullOrEmpty(a.Cuenta)&&a.Codigo!="A15"){<br /><span class="mini">Cuenta: @a.Cuenta</span>}<br /><span class="mini">@a.Accion</span></td>
+                <td><span class="est @EstadoClase(a)">@ExportadorAlertas.EstadoTexto(a)</span>@if(a.ResueltaPor!=null){<br /><span class="mini">por @a.ResueltaPor</span>}</td>
+                <td>@if(a.BloqueaGeneracion&&a.Aceptable){<button @onclick="() => Abrir(a)">Resolver…</button>}
+                    else if(a.Resolucion==ResolucionAlerta.Aceptada){<button class="link" @onclick="() => Deshacer(a)">Deshacer</button>}
+                    else if(a.BloqueaGeneracion){<span class="mini">Se arregla en el Excel</span>}</td></tr>
+        }
+        </tbody></table></div></section>
+}
+<div class="sum"><span></span><span class="actions"><button @onclick="Atras">← Vista previa</button></span></div>
+@if(abierta!=null)
+{
+    var a=abierta;
+    var calc=a.Asiento is {} cl?v.Asientos.FirstOrDefault(x=>x.Clave==cl):null;
+    <div class="backdrop"><div class="modal" style="max-width:720px" role="dialog" aria-modal="true" aria-labelledby="titulo-resolver">
+        <h2 id="titulo-resolver">@a.Titulo</h2><div class="sub">@a.Codigo · @a.Hoja · @(a.Mes?.Texto) · bloqueante</div>
+        <p class="note" style="margin-top:0"><b>@a.AsientoTexto</b>@if(a.Hoja!=null){<text> (hoja @a.Hoja@(a.Fila!=null?$", fila {a.Fila}":""))</text>}</p>
+        @if(a.Codigo=="A6"&&calc!=null)
+        {
+            <div class="stats"><div>Debe<strong>@AsientosVista.Importe(calc.TotalDebe)</strong></div><div>Haber<strong>@AsientosVista.Importe(calc.TotalHaber)</strong></div><div>Diferencia<strong>@AsientosVista.Importe(Math.Abs(calc.Diferencia))</strong></div><div>Sobra en<strong>el @(calc.Diferencia>0?"Debe":"Haber")</strong></div></div>
+        }
+        else{<p>@a.Causa</p>}
+        <div class="opt @(opcion==0?"on":"")"><label><input type="radio" name="opcion" checked="@(opcion==0)" @onchange="() => opcion=0" /> <span><b>a · Corregir en el Excel y recargar</b> (recomendada)</span></label><small>El origen queda bien. @(a.Codigo=="A6"?"Una diferencia mayor a 0,01 es un error de carga, no un redondeo.":a.Accion)</small></div>
+        <div class="opt @(opcion==1?"on":"")"><label><input type="radio" name="opcion" checked="@(opcion==1)" @onchange="() => opcion=1" /> <span><b>b · Generar igual, aceptando la alerta</b></span></label><small>@(a.Codigo=="A6"?"El asiento sale descuadrado tal como viene. ":"")Queda registrado quién lo aceptó y cuándo.</small></div>
+        <p class="note">Los descuadres de un centavo no llegan hasta acá: se informan en la lista y no se ajustan.</p>
+        <div class="foot"><button @onclick="Cerrar">Cancelar</button><button class="primary" @onclick="Aplicar">Aplicar decisión</button></div></div></div>
+}
+@code {
+    [Parameter] public EventCallback Cambio { get; set; }
+    Severidad? sev;
+    string codigo="";
+    Alerta? abierta;
+    int opcion;
+    string? error;
+    static string EstadoClase(Alerta a)=>a.Resolucion==ResolucionAlerta.Aceptada?"ok":a.BloqueaGeneracion?"b":a.Severidad==Severidad.Advertencia?"a":"o";
+    void Filtrar(Severidad? f){sev=f;}
+    void Abrir(Alerta a){abierta=a;opcion=0;error=null;}
+    void Cerrar(){abierta=null;}
+    async Task Atras(){C.Paso=AsientosCircuito.PasoVistaPrevia;await Cambio.InvokeAsync();}
+    async Task Continuar(){C.Paso=AsientosCircuito.PasoResumen;await Cambio.InvokeAsync();}
+    async Task Aplicar()
+    {
+        var a=abierta;
+        if(a==null)return;
+        if(opcion==0){C.Reiniciar();abierta=null;await Cambio.InvokeAsync();return;} // corregir el Excel: se vuelve a cargar
+        try
+        {
+            var usuario=await Access.RequireUser("AsientosGenerar");
+            if(!C.Sesion!.Aceptar(a,usuario))error="Esa alerta no se puede aceptar: se arregla en el Excel.";
+            abierta=null;
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;abierta=null;}
+        await Cambio.InvokeAsync();
+    }
+    async Task Deshacer(Alerta a)
+    {
+        try{await Access.Require("AsientosGenerar");if(a.Asiento is {} cl)C.Sesion!.QuitarAceptacion(a.Codigo,cl);}
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        await Cambio.InvokeAsync();
+    }
+    async Task Exportar()
+    {
+        try
+        {
+            await Access.Require("AsientosGenerar");
+            var bytes=ExportadorAlertas.ACsv(C.Sesion!.Validacion!.Alertas);
+            using var stream=new MemoryStream(bytes);using var referencia=new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("downloadFile","Alertas "+Path.GetFileNameWithoutExtension(C.Sesion.NombreArchivo)+".csv",referencia);
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        catch(Exception){error="No se pudo exportar el listado. Probá de nuevo.";}
+    }
+}

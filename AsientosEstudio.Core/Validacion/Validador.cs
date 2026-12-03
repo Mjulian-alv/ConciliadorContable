@@ -181,10 +181,12 @@ public static class Validador
             }
         }
 
-        // Aceptaciones explícitas del usuario sobre alertas bloqueantes de este asiento.
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 5 - Aceptaciones explícitas del usuario sobre alertas bloqueantes de este asiento. M1 y A11 no se pueden aceptar (ver Alerta.Aceptable): sin mes no hay
+        // fecha para escribir el asiento, y un importe sin valor calculado leído como cero sería un error silencioso.
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - La alerta aceptada guarda la hora de la decisión (revisión 1 de Codex, hallazgo 7), no la de la generación.
         for (var k = 0; k < locales.Count; k++)
-            if (locales[k].BloqueaGeneracion && op.Aceptaciones.FirstOrDefault(x => x.Codigo == locales[k].Codigo && x.Asiento == clave) is { } ac)
-                locales[k] = locales[k] with { Resolucion = ResolucionAlerta.Aceptada, ResueltaPor = ac.Usuario };
+            if (locales[k].BloqueaGeneracion && locales[k].Aceptable && op.Aceptaciones.FirstOrDefault(x => x.Codigo == locales[k].Codigo && x.Asiento == clave) is { } ac)
+                locales[k] = locales[k] with { Resolucion = ResolucionAlerta.Aceptada, ResueltaPor = ac.Usuario, ResueltaEn = ac.Cuando == default ? null : ac.Cuando };
 
         var lineas = new List<LineaCalculada>(efectivas.Count);
         for (var i = 0; i < efectivas.Count; i++) lineas.Add(new LineaCalculada(efectivas[i], codigos[i], rd[i], rh[i]));

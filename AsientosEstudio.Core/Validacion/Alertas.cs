@@ -46,6 +46,14 @@ public sealed record Alerta
     public ResolucionAlerta Resolucion { get; init; } = ResolucionAlerta.Ninguna;
     public string? ResueltaPor { get; init; }
 
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Cuándo se aceptó (revisión 1 de Codex, hallazgo 7): la hora de la DECISIÓN, no la de la generación. Si alguien acepta ahora y genera
+    // más tarde desde el mismo circuito, el historial y su CSV tienen que decir cuándo se aceptó de verdad.
+    public DateTime? ResueltaEn { get; init; }
+
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 5 - Qué bloqueantes admiten «generar igual». M1 (sin mes) no: no hay fecha para escribir el asiento. A11 (importe sin valor calculado) tampoco:
+    // aceptarla equivaldría a leer la celda como cero en silencio, que es justo lo que la alerta evita. Esas dos solo se arreglan corrigiendo el Excel.
+    public bool Aceptable => Severidad == Severidad.Bloqueante && Codigo is not ("M1" or "A11");
+
     /// <summary>Bloquea la generación: es bloqueante y nadie la resolvió ni la aceptó.</summary>
     public bool BloqueaGeneracion => Severidad == Severidad.Bloqueante && Resolucion is ResolucionAlerta.Ninguna;
 }
@@ -81,5 +89,8 @@ public sealed class ResultadoValidacion
     public IEnumerable<Alerta> De(string codigo) => Alertas.Where(a => a.Codigo == codigo);
 }
 
-/// <summary>El usuario acepta generar igual con una alerta bloqueante (A6 salida c, o cualquier otra que lo permita). Queda registrado quién.</summary>
-public sealed record DecisionAceptar(string Codigo, ClaveAsiento Asiento, string Usuario);
+/// <summary>
+/// El usuario acepta generar igual con una alerta bloqueante (A6 salida c, o cualquier otra que lo permita). Queda registrado quién y cuándo.
+/// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - <paramref name="Cuando"/> es el momento de la decisión (revisión 1 de Codex, hallazgo 7); sin valor, la alerta queda sin hora.
+/// </summary>
+public sealed record DecisionAceptar(string Codigo, ClaveAsiento Asiento, string Usuario, DateTime Cuando = default);

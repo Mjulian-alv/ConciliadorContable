@@ -21,6 +21,12 @@ ParserDevengamientosTests.Run(Test); // Fecha: 12/11/2026 - TAREA: 00180 - Linea
 ParserVariosTests.Run(Test); // Fecha: 12/11/2026 - TAREA: 00180 - Linea: 3
 CentavoTests.Run(Test); // Fecha: 13/11/2026 - TAREA: 00180 - Linea: 5
 ValidadorTests.Run(Test); // Fecha: 13/11/2026 - TAREA: 00180 - Linea: 4, 5
+SalidaTests.Run(Test); // Fecha: 19/11/2026 - TAREA: 00180 - Linea: 6
+GuardadorTxtTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6
+ConfiguracionTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8
+ArchivoSubidoTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8
+HistorialTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7, 8
+SesionTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4, 5, 6
 MuestrasTests.Run(Test);
 Console.WriteLine($"{passed} pruebas correctas, {failed} con error, {skipped} saltadas.");
 return failed == 0 ? 0 : 1;

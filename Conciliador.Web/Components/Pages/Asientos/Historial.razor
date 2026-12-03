@@ -1,0 +1,136 @@
+@page "/asientos/historial"
+@attribute [Authorize(Policy="AsientosGenerar")]
+@inject AccessGuard Access
+@inject IJSRuntime JS
+@* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Historial de generaciones (maquetas 05-historial y 05-historial-vacio): quién, cuándo, de qué archivo, con qué parámetros y qué alertas tuvo. Es lo que permite auditar qué se le mandó al estudio.
+   El TXT se encuentra en la carpeta de destino (o se descargó); desde acá no se lee ningún archivo del disco, solo la base. *@
+<PageTitle>Historial de generaciones · Asientos para el estudio</PageTitle>
+<div class="page-heading"><div><p class="eyebrow">ASIENTOS PARA EL ESTUDIO CONTABLE</p><h1>Historial de generaciones</h1><p>Cada generación queda registrada: quién, cuándo, de qué archivo, con qué parámetros y qué alertas tuvo.</p></div></div>
+@if(error!=null){<div class="notice error" role="alert">@error</div>}
+@if(lista==null){<p class="muted">Cargando…</p>}
+else if(lista.Count==0&&!hayFiltro)
+{
+    <section class="panel"><div class="vacio"><div class="big" aria-hidden="true">☰</div><h2>Todavía no se generó ningún archivo</h2><p>Cuando generes el primer TXT va a aparecer acá, con sus parámetros y sus alertas.</p><a class="button primary" href="asientos/generar">Generar asientos</a></div></section>
+}
+else
+{
+    <div class="toolbar"><div class="chips">
+        <button class="chip @(!hayFiltro?"on":"")" @onclick="Limpiar">Todas</button>
+        <button class="chip @(tipo==TipoPlanilla.Bancos?"on":"")" @onclick="() => FiltrarTipo(TipoPlanilla.Bancos)">BANCOS</button>
+        <button class="chip @(tipo==TipoPlanilla.Devengamientos?"on":"")" @onclick="() => FiltrarTipo(TipoPlanilla.Devengamientos)">DEVENGAMIENTOS</button>
+        <button class="chip @(tipo==TipoPlanilla.Varios?"on":"")" @onclick="() => FiltrarTipo(TipoPlanilla.Varios)">VARIOS</button>
+        <button class="chip @(sinCuenta?"on":"")" @onclick="AlternarSinCuenta">Con líneas sin cuenta</button>
+        <button class="chip @(aceptadas?"on":"")" @onclick="AlternarAceptadas">Con alertas aceptadas</button></div>
+        <span class="actions"><input class="search" style="width:260px" placeholder="Buscar por archivo o usuario" aria-label="Buscar por archivo o usuario" @bind="texto" @bind:event="oninput" @bind:after="Cargar" /></span></div>
+    @if(lista.Count==0){<section class="panel"><p class="muted">Ninguna generación coincide con el filtro.</p></section>}
+    else
+    {
+        <section class="panel"><div class="table-wrap"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Origen</th><th class="numeric">Asientos</th><th class="numeric">Líneas</th><th class="numeric">Debe / Haber</th><th>Alertas</th><th>TXT (SHA-256)</th><th></th></tr></thead><tbody>
+        @foreach(var g in lista)
+        {
+            <tr class="@(g.AlertasAceptadas>0?"adv":"")"><td>@g.FechaHora.ToString("dd/MM/yyyy HH:mm")</td><td>@g.Usuario</td>
+                <td>@g.ArchivoOrigen<br /><span class="mini">@AsientosVista.Nombre(g.Tipo) · @Rango(g)</span></td>
+                <td class="numeric">@g.Asientos.ToString("N0")</td><td class="numeric">@g.Lineas.ToString("N0")</td>
+                <td class="numeric">@AsientosVista.Importe(g.TotalDebe)@if(g.Diferencia!=0m){<br /><span class="mini">@AsientosVista.Importe(g.TotalHaber)</span>}</td>
+                <td>@g.AlertasAceptadas @(g.AlertasAceptadas==1?"aceptada":"aceptadas")<br /><span class="mini">@Resumen(g)</span></td>
+                <td><span class="hash">@AsientosVista.HashCorto(g.HashTxt)</span></td>
+                <td><button class="link" @onclick="() => Alternar(g)">@(abierta==g.Id?"Ocultar":"Alertas")</button></td></tr>
+            @if(abierta==g.Id)
+            {
+                <tr><td colspan="9"><div class="crumbs"><b>Alertas · @g.FechaHora.ToString("dd/MM/yyyy HH:mm") · @g.ArchivoOrigen</b></div>
+                    <p class="note" style="margin:0 0 8px">Archivo: <span class="mono">@g.ArchivoTxt</span> · SHA-256 del Excel <span class="hash">@AsientosVista.HashCorto(g.HashExcel)</span></p>
+                    @if(alertas==null){<p class="muted">Cargando…</p>}
+                    else
+                    {
+                        <div class="actions" style="margin-bottom:8px"><button @onclick="() => Exportar(g)">Exportar alertas (CSV)</button><span class="mini">@alertas.Count alertas · se muestran las que no son informativas</span></div>
+                        var utiles=alertas.Where(a=>a.Severidad!="Informativa").ToList();
+                        @if(utiles.Count==0){<p class="muted">Esta generación no tuvo advertencias ni alertas bloqueantes.</p>}
+                        else
+                        {
+                            <div class="table-wrap"><table><thead><tr><th>Severidad</th><th>Cód.</th><th>Hoja</th><th>Mes</th><th>Asiento</th><th class="numeric">Fila</th><th>Detalle</th><th>Estado</th></tr></thead><tbody>
+                            @foreach(var a in utiles.Take(400))
+                            {
+                                <tr><td><span class="sev @(a.Severidad=="Bloqueante"?"b":"a")">@a.Severidad.ToUpperInvariant()</span></td><td>@a.Codigo</td><td>@(a.Hoja??"—")</td><td>@(a.Mes??"—")</td><td>@(a.Asiento??"—")</td><td class="numeric">@(a.Fila?.ToString()??"—")</td>
+                                    <td>@a.Mensaje@if(!string.IsNullOrEmpty(a.Detalle)){<br /><span class="mini">@a.Detalle</span>}@if(!string.IsNullOrEmpty(a.Cuenta)){<br /><span class="mini">Cuenta: @a.Cuenta</span>}</td>
+                                    <td>@ExportadorAlertas.EstadoRegistrada(a)@if(a.ResueltaPor!=null){<br /><span class="mini">por @a.ResueltaPor</span>}</td></tr>
+                            }
+                            </tbody></table></div>
+                            @if(utiles.Count>400){<p class="note">Se muestran las primeras 400; el CSV las trae todas.</p>}
+                        }
+                    }</td></tr>
+            }
+        }
+        </tbody></table></div></section>
+    }
+}
+@code {
+    List<Generacion>? lista;
+    List<AlertaRegistrada>? alertas;
+    TipoPlanilla? tipo;
+    bool sinCuenta,aceptadas;
+    string texto="";
+    int abierta;
+    string? error;
+    bool hayFiltro=>tipo!=null||sinCuenta||aceptadas||!string.IsNullOrWhiteSpace(texto);
+    protected override async Task OnInitializedAsync()=>await Cargar();
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - El permiso se vuelve a comprobar en CADA lectura, con el estado vigente del usuario y no con el del circuito abierto (revisión 1 de Codex,
+    // hallazgo 6): a quien le sacaron «AsientosGenerar» no le sigue llegando historial. Si se deniega se vacían los resultados que ya estaban en pantalla.
+    async Task<bool> Permitido()
+    {
+        try{await Access.Require("AsientosGenerar");return true;}
+        catch(UnauthorizedAccessException ex){lista=new();alertas=null;abierta=0;versionDetalle++;error=ex.Message;return false;}
+    }
+    async Task Cargar()
+    {
+        if(!await Permitido())return;
+        try
+        {
+            var f=new FiltroHistorial{Tipo=tipo,SoloConAlertasAceptadas=aceptadas,SoloConLineasSinCuenta=sinCuenta,Texto=texto};
+            lista=await Task.Run(()=>HistorialStorage.Listar(f));
+            error=null;
+        }
+        catch(Exception){lista??=new();error="No se pudo leer el historial. Probá de nuevo; si sigue, avisá a sistemas.";}
+    }
+    async Task Limpiar(){tipo=null;sinCuenta=aceptadas=false;texto="";abierta=0;versionDetalle++;await Cargar();}
+    async Task FiltrarTipo(TipoPlanilla t){tipo=tipo==t?null:t;abierta=0;versionDetalle++;await Cargar();}
+    async Task AlternarSinCuenta(){sinCuenta=!sinCuenta;abierta=0;versionDetalle++;await Cargar();}
+    async Task AlternarAceptadas(){aceptadas=!aceptadas;abierta=0;versionDetalle++;await Cargar();}
+    async Task Alternar(Generacion g)
+    {
+        if(abierta==g.Id){abierta=0;versionDetalle++;return;}
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Cada respuesta de alertas lleva el número de su solicitud y se descarta si mientras tanto se abrió otro detalle, se cerró o se cambió el filtro
+        // (revisión 2 de Codex, hallazgo 7): una respuesta lenta de A ya no pisa las alertas de B.
+        var solicitud=++versionDetalle;
+        if(!await Permitido())return;
+        if(solicitud!=versionDetalle)return;
+        abierta=g.Id;alertas=null;
+        try
+        {
+            var leidas=await Task.Run(()=>HistorialStorage.Alertas(g.Id));
+            if(solicitud==versionDetalle&&abierta==g.Id)alertas=leidas;
+        }
+        catch(Exception){if(solicitud==versionDetalle){alertas=new();error="No se pudieron leer las alertas de esa generación.";}}
+    }
+    int versionDetalle;
+    async Task Exportar(Generacion g)
+    {
+        try
+        {
+            await Access.Require("AsientosGenerar");
+            var todas=await Task.Run(()=>HistorialStorage.Alertas(g.Id));
+            using var stream=new MemoryStream(ExportadorAlertas.ACsv(todas));using var referencia=new DotNetStreamReference(stream);
+            await JS.InvokeVoidAsync("downloadFile","Alertas "+Path.GetFileNameWithoutExtension(g.ArchivoOrigen)+" "+g.FechaHora.ToString("yyyyMMdd-HHmm")+".csv",referencia);
+        }
+        catch(UnauthorizedAccessException ex){error=ex.Message;}
+        catch(Exception){error="No se pudo exportar el listado. Probá de nuevo.";}
+    }
+    static string Rango(Generacion g)=>g.MesDesde==g.MesHasta?Mes(g.MesDesde):Mes(g.MesDesde)+" a "+Mes(g.MesHasta);
+    static string Mes(string iso)=>iso.Length==7?iso[5..]+"/"+iso[..4]:iso; // «2026-05» → «05/2026»
+    static string Resumen(Generacion g)
+    {
+        var partes=new List<string>();
+        if(g.LineasSinCuenta>0)partes.Add($"{g.LineasSinCuenta} sin cuenta");
+        if(g.DescuadresDeCentavo>0)partes.Add($"{g.DescuadresDeCentavo} con 0,01");
+        return partes.Count==0?"sin avisos":string.Join(" · ",partes);
+    }
+}

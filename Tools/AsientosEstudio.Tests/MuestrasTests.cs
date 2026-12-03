@@ -1,4 +1,4 @@
-// Fecha: 12/11/2026 - TAREA: 00180 - Linea: 1 - Criterios de aceptación de §7 con los Excel reales. Se saltan, avisando, si la carpeta no está:
+﻿// Fecha: 12/11/2026 - TAREA: 00180 - Linea: 1 - Criterios de aceptación de §7 con los Excel reales. Se saltan, avisando, si la carpeta no está:
 // los Excel son datos contables reales y no se versionan (decisión D3). Para correrlos: ASIENTOS_MUESTRAS=<carpeta con los .xlsx>.
 using AsientosEstudio.Core;
 
@@ -39,6 +39,145 @@ static class MuestrasTests
         return (reg.Sum(a => a.TotalDebe), reg.Sum(a => a.TotalHaber), reg.Count, reg.Sum(a => a.Lineas.Count));
     }
 
+    // Fecha: 19/11/2026 - TAREA: 00180 - Linea: 6 - Comparación contra los TXT que el estudio ya recibió (hechos a mano con el proceso anterior).
+    static readonly System.Text.Encoding Ansi = CodePagesLines();
+    static System.Text.Encoding CodePagesLines() { System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance); return System.Text.Encoding.GetEncoding(1252); }
+
+    /// <summary>Las líneas distintas entre lo generado y el TXT de referencia, como «n: referencia ⇒ generado». También avisa si cambia la cantidad de líneas.</summary>
+    static List<string> Diferencias(ResultadoTxt r, string txtReferencia)
+    {
+        var esperado = Ansi.GetString(File.ReadAllBytes(Path.Combine(Carpeta(), txtReferencia))).Split("\r\n");
+        var actual = r.Texto!.Split("\r\n");
+        var d = new List<string>();
+        if (esperado.Length != actual.Length) d.Add($"cantidad de líneas: referencia {esperado.Length - 1}, generado {actual.Length - 1}");
+        for (var i = 0; i < Math.Min(esperado.Length, actual.Length); i++)
+            if (esperado[i] != actual[i]) d.Add($"{i + 1}: {esperado[i].Replace('\t', '|')} ⇒ {actual[i].Replace('\t', '|')}");
+        return d;
+    }
+
+    static ResultadoTxt Generar(LibroLeido l, OpcionesValidacion? o = null) => GeneradorTxt.Generar(l, Validador.Validar(l, o));
+
+    /// <summary>Cada línea distinta debe diferir solo en la columna Debe (índice 3) y en exactamente 0,01: es el centavo que el proceso manual ajustaba y esta herramienta no.</summary>
+    static string SoloCentavoEnDebe(string referencia, string generado)
+    {
+        var r = referencia.Split('\t'); var g = generado.Split('\t');
+        if (r.Length != 11 || g.Length != 11) return "no tiene 11 columnas";
+        for (var i = 0; i < 11; i++) if (i != 3 && r[i] != g[i]) return $"difiere la columna {i + 1}";
+        var dif = decimal.Parse(r[3].Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture) - decimal.Parse(g[3].Replace(',', '.'), System.Globalization.CultureInfo.InvariantCulture);
+        return Math.Abs(dif) == 0.01m ? "" : $"difiere en {dif} y no en 0,01";
+    }
+
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4,5,6 - Lo mismo que hace la web, por el mismo camino (SesionAsientos): archivo subido → tipo → meses → TXT.
+    static SesionAsientos Sesion(string archivo)
+    {
+        var r = SesionAsientos.Cargar(archivo, File.ReadAllBytes(Path.Combine(Carpeta(), archivo)), new ConfiguracionAsientos());
+        Afirmar.Verdad(r.Ok, string.Join(" / ", r.Problemas.Select(p => p.Texto)));
+        return r.Sesion!;
+    }
+
+    static void ProbarSesion(Action<string, Action> test)
+    {
+        test("Sesión real: los tres Excel se aceptan como archivo subido y se detecta su tipo solo", () =>
+        {
+            Afirmar.Igual(TipoPlanilla.Bancos, Sesion("BANCOS FCE 2027.xlsx").Tipo!.Value);
+            Afirmar.Igual(TipoPlanilla.Devengamientos, Sesion("ASIENTO DEVENGAMIENTOS.xlsx").Tipo!.Value);
+            Afirmar.Igual(TipoPlanilla.Varios, Sesion("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx").Tipo!.Value);
+        });
+        test("Sesión real VARIOS: el nombre dice 05 a 08, septiembre aparece como A9 y al elegir solo 05–08 salen 93 asientos y 581 líneas", () =>
+        {
+            var s = Sesion("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx");
+            Afirmar.Igual("09/2026", s.Validacion!.De("A9").Single().Mes!.Value.Texto); Afirmar.Igual(5, s.MesesDisponibles.Count);
+            var antes = s.Generar(new OpcionesTxt());
+            Afirmar.Igual(98, antes.Plan.Asientos.Count, "con septiembre"); Afirmar.Igual(600, antes.Lineas);
+            s.ElegirMeses(s.MesesDisponibles.Select(m => m.Mes).Where(m => m.CompareTo(new Mes(2026, 8)) <= 0));
+            var r = s.Generar(new OpcionesTxt());
+            Afirmar.Igual(93, r.Plan.Asientos.Count, "05–08"); Afirmar.Igual(581, r.Lineas); Afirmar.Verdad(s.Validacion!.De("A9").Count() == 1, "A9 sigue informando que septiembre existe");
+            Afirmar.Igual("ASIENTOS VARIOS 05-2026 a 08-2026 05-2026 a 08-2026.txt", s.NombreSugerido());
+        });
+        test("Sesión real DEVENGAMIENTOS: el TXT generado por la sesión es idéntico, byte por byte, al del estudio", () =>
+        {
+            var r = Sesion("ASIENTO DEVENGAMIENTOS.xlsx").Generar(new OpcionesTxt());
+            Afirmar.Verdad(r.Ok, "validaciones"); Afirmar.Verdad(r.Bytes!.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(Carpeta(), "ASIENTO DEVENGAMIENTOS.txt"))), "bytes idénticos");
+        });
+        test("Sesión real BANCOS: el TXT, el CSV de alertas y la vista previa salen del mismo recorrido; 140 asientos y 38 informativos en el árbol", () =>
+        {
+            var s = Sesion("BANCOS FCE 2027.xlsx");
+            var arbol = VistaPrevia.Arbol(s.Validacion!, s.Libro!);
+            Afirmar.Igual("05/2026,06/2026,07/2026,08/2026", string.Join(",", arbol.Select(n => n.Mes!.Value.Texto))); Afirmar.Igual(140, arbol.Sum(n => n.Asientos));
+            Afirmar.Igual(14, arbol[0].Hojas.Count); Afirmar.Igual("BBVA", arbol[0].Hojas[0].Hoja);
+            var c = VistaPrevia.ContarPorEstado(s.Validacion!); Afirmar.Igual(38, c[EstadoVista.Omitido], "omitidos"); Afirmar.Igual(178, c.Values.Sum(), "todos");
+            Afirmar.Igual(3, VistaPrevia.Asientos(s.Validacion!, new Mes(2026, 7), "MACRO 663", EstadoVista.Advertencia).Count + VistaPrevia.Asientos(s.Validacion!, new Mes(2026, 8), "MACRO 663", EstadoVista.Advertencia).Count + VistaPrevia.Asientos(s.Validacion!, new Mes(2026, 7), "BNA CA", EstadoVista.Advertencia).Count, "los 3 asientos con un centavo");
+            var csv = System.Text.Encoding.UTF8.GetString(ExportadorAlertas.ACsv(s.Validacion!.Alertas));
+            Afirmar.Verdad(csv.Contains("A5;") && csv.Contains("A7;") && csv.Contains("A3;"), "A3, A5 y A7 en el listado");
+            var r = s.Generar(new OpcionesTxt()); Afirmar.Igual(965, r.Lineas); Afirmar.Igual(0.01m * -1, r.Plan.Diferencia);
+        });
+    }
+
+    static void ProbarEtapa5(Action<string, Action> test)
+    {
+        ProbarSesion(test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4, 5, 6
+        test("TXT real DEVENGAMIENTOS: sale IDÉNTICO, byte por byte, al archivo que el estudio ya recibió (44 asientos, 156 líneas, CRLF, Windows-1252)", () =>
+        {
+            var r = Generar(Devengamientos());
+            Afirmar.Verdad(r.Ok, "validaciones globales");
+            Afirmar.Igual(156, r.Lineas, "líneas"); Afirmar.Igual("0001", r.Texto!.Split('\t')[1]); Afirmar.Igual(44, r.Plan.Asientos.Count, "asientos");
+            Afirmar.Igual(0, Diferencias(r, "ASIENTO DEVENGAMIENTOS.txt").Count, "diferencias de texto");
+            Afirmar.Verdad(r.Bytes!.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(Carpeta(), "ASIENTO DEVENGAMIENTOS.txt"))), "bytes idénticos");
+        });
+        test("TXT real BANCOS: 140 asientos 0001–0140 y 965 líneas; difiere del archivo del estudio SOLO en las 3 líneas donde el proceso manual ajustó un centavo", () =>
+        {
+            var r = Generar(Bancos());
+            Afirmar.Verdad(r.Ok, "validaciones globales"); Afirmar.Igual(965, r.Lineas, "líneas"); Afirmar.Igual(140, r.Plan.Asientos.Count, "asientos");
+            Afirmar.Igual("0001,0140", $"{r.Plan.Asientos[0].Numero:0000},{r.Plan.Asientos[^1].Numero:0000}");
+            Afirmar.Igual("31/05/2026,30/06/2026,31/07/2026,31/08/2026", string.Join(",", r.Plan.Asientos.Select(a => GeneradorTxt.Fecha(a.Fecha, FormatoFechaTxt.DdMmAaaa)).Distinct()));
+            var esp = Ansi.GetString(File.ReadAllBytes(Path.Combine(Carpeta(), "ASIENTOS BANCOS FCE 2027.txt"))).Split("\r\n"); var act = r.Texto!.Split("\r\n");
+            Afirmar.Igual(esp.Length, act.Length, "cantidad de líneas");
+            var distintas = Enumerable.Range(0, esp.Length).Where(i => esp[i] != act[i]).ToList();
+            // Líneas 592 y 841: RICARDO (1.01.04.033) en MACRO 663, julio y agosto. Línea 633: IMP A LOS DEB Y CRED COMP (1.01.04.024) en BNA CA, julio.
+            Afirmar.Igual("592,633,841", string.Join(",", distintas.Select(i => i + 1)));
+            Afirmar.Verdad(distintas.All(i => SoloCentavoEnDebe(esp[i], act[i]) == ""), string.Join(" / ", distintas.Select(i => SoloCentavoEnDebe(esp[i], act[i]))));
+            Afirmar.Igual("1.01.04.033,1.01.04.024,1.01.04.033", string.Join(",", distintas.Select(i => act[i].Split('\t')[2])));
+        });
+        test("TXT real VARIOS 05–08: 93 asientos y 581 líneas; difiere del archivo del estudio SOLO en la línea donde el proceso manual ajustó un centavo (DEUDORES POR VENTAS, 07/2026)", () =>
+        {
+            var l = Varios(); var rango = RangoHabitual.DesdeNombre("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx")!.Value;
+            var r = Generar(l, new OpcionesValidacion { Meses = SeleccionMeses.Rango(l, rango.Desde, rango.Hasta) });
+            Afirmar.Verdad(r.Ok, "validaciones globales"); Afirmar.Igual(581, r.Lineas, "líneas"); Afirmar.Igual(93, r.Plan.Asientos.Count, "asientos");
+            var d = DiferenciasPorLinea(r, "ASIENTOS VARIOS 05-2026 a 08-2026.txt");
+            Afirmar.Igual("289", string.Join(",", d.Select(x => x.Numero))); Afirmar.Igual("", SoloCentavoEnDebe(d[0].Esperado, d[0].Actual)); Afirmar.Igual("1.01.03.007", d[0].Actual.Split('\t')[2]);
+        });
+        test("TXT real VARIOS 05–09: 98 asientos y 600 líneas, fecha 30/09/2026 para septiembre; misma única diferencia de un centavo", () =>
+        {
+            var r = Generar(Varios());
+            Afirmar.Verdad(r.Ok, "validaciones globales"); Afirmar.Igual(600, r.Lineas, "líneas"); Afirmar.Igual(98, r.Plan.Asientos.Count, "asientos");
+            Afirmar.Verdad(r.Plan.Asientos.Where(a => a.Asiento.Origen.Mes == new Mes(2026, 9)).All(a => a.Fecha == new DateTime(2026, 9, 30)), "septiembre al 30/09/2026");
+            var d = DiferenciasPorLinea(r, "ASIENTOS VARIOS 05-2026 a 09-2026.txt");
+            Afirmar.Igual("289", string.Join(",", d.Select(x => x.Numero))); Afirmar.Igual("", SoloCentavoEnDebe(d[0].Esperado, d[0].Actual));
+        });
+        test("TXT real: la versión anterior de BANCOS (15 líneas sin cuenta) genera igual, con esas 15 líneas con la cuenta vacía y todo lo demás sin cambios", () =>
+        {
+            var crudo = Crudo("BANCOS FCE 2027.xlsx");
+            var sinCodigo = new HashSet<string> { "COMAFI BURSATIL", "MACRO SECURITIES", "SANTANDER VALORES", "PRESTAMO NBSF", "A PRESTAMO NBSF", "MULTAS" };
+            foreach (var h in crudo.Hojas)
+                for (var f = 1; f <= h.UltimaFila; f++)
+                    if (sinCodigo.Contains(Texto.Normalizar(h.Texto(f, 2))) && Texto.PareceCodigo(h.Texto(f, 1))) h.Poner(f, 1, "");
+            var r = Generar(Parsers.Leer(crudo, TipoPlanilla.Bancos));
+            Afirmar.Verdad(r.Ok, "se genera igual"); Afirmar.Igual(965, r.Lineas, "líneas");
+            var esp = Ansi.GetString(File.ReadAllBytes(Path.Combine(Carpeta(), "ASIENTOS BANCOS FCE 2027.txt"))).Split("\r\n"); var act = r.Texto!.Split("\r\n");
+            var distintas = Enumerable.Range(0, esp.Length).Where(i => esp[i] != act[i]).ToList();
+            var vacias = distintas.Where(i => act[i].Split('\t')[2].Length == 0).ToList();
+            Afirmar.Igual(15, vacias.Count, "líneas con la cuenta vacía");
+            Afirmar.Verdad(vacias.All(i => act[i].Split('\t').Where((c, k) => k != 2).SequenceEqual(esp[i].Split('\t').Where((c, k) => k != 2))), "salvo la cuenta, esas líneas son idénticas");
+            Afirmar.Igual(3, distintas.Except(vacias).Count(), "las otras diferencias son los 3 centavos");
+        });
+    }
+
+    static List<(int Numero, string Esperado, string Actual)> DiferenciasPorLinea(ResultadoTxt r, string txtReferencia)
+    {
+        var esp = Ansi.GetString(File.ReadAllBytes(Path.Combine(Carpeta(), txtReferencia))).Split("\r\n"); var act = r.Texto!.Split("\r\n");
+        Afirmar.Igual(esp.Length, act.Length, "cantidad de líneas");
+        return Enumerable.Range(0, esp.Length).Where(i => esp[i] != act[i]).Select(i => (i + 1, esp[i], act[i])).ToList();
+    }
     static void ProbarEtapa4(Action<string, Action> test)
     {
         test("Detector real: BANCOS, DEVENGAMIENTOS y VARIOS se reconocen solos", () =>
@@ -121,6 +260,7 @@ static class MuestrasTests
     public static void Run(Action<string, Action> test)
     {
         ProbarEtapa4(test); // Fecha: 13/11/2026 - TAREA: 00180 - Linea: 4,5
+        ProbarEtapa5(test); // Fecha: 19/11/2026 - TAREA: 00180 - Linea: 6
         // Fecha: 12/11/2026 - TAREA: 00180 - Linea: 3 - VARIOS real (§7): 05–08: 93 asientos / 581 líneas; 05–09: 98 / 600; por hoja 12-17-19-11-19-20;
         // 9 asientos en cero omitidos (A8) y 1 bloque del ejercicio anterior excluido (A10).
         test("VARIOS real: 6 hojas por circuito y, en 05–09/2026, 98 asientos registrables y 600 líneas", () =>

@@ -1,4 +1,4 @@
-# TAREA 00180 — Asientos para el estudio contable
+﻿# TAREA 00180 — Asientos para el estudio contable
 
 Herramienta que lee planillas Excel con asientos armados por el área contable, las valida y genera un TXT con
 separador TAB para importar en **Holistor Contable** («Archivo Único de Movimientos», una columna Debe y otra Haber),
@@ -55,6 +55,32 @@ así, y los tests de aceptación los fijan:
    otras dos líneas de la cuenta ASSAL (julio y agosto) ya traen puntos.
 6. **Se agrega «M1» (asiento sin mes), bloqueante.** El bloque del ejercicio anterior queda antes del primer marcador de mes y no tiene mes, pero no
    se registra. Un asiento a registrar sin mes no tiene fecha para el TXT, así que bloquea.
+
+7. **El TXT coincide con el que ya recibió el estudio, salvo los centavos.** (E5, 19/11/2026) Comparado línea por línea contra los cuatro TXT hechos a mano:
+   DEVENGAMIENTOS sale **idéntico byte por byte**; BANCOS difiere solo en las 3 líneas donde el proceso manual ajustó un centavo (líneas 592, 633 y 841 del archivo) y
+   VARIOS en 1 (línea 289, DEUDORES POR VENTAS de VENTAS 07/2026), tanto en 05–08 como en 05–09. Todo lo demás —fechas, numeración 0001–0140, conceptos, importes,
+   CRLF y Windows-1252— es idéntico. Esas 4 diferencias son consecuencia directa de no arreglar centavos y están fijadas en las pruebas.
+   **Verificado también de punta a punta en la web (E7, 03/12/2026):** cargando el BANCOS real, el archivo que genera la aplicación tiene los mismos 63.621 bytes y 965 líneas que el del estudio
+   y difiere solo en esas 3 líneas.
+8. **A11 y M1 no se pueden aceptar.** (E7) El prompt dice que toda bloqueante se puede aceptar explícitamente. Aceptar A11 (importe sin valor calculado) equivaldría a leer la celda como cero
+   en silencio, que es justo lo que la alerta evita; M1 (sin mes) no deja fecha para escribir el asiento. Las dos solo se arreglan corrigiendo el Excel. Las demás bloqueantes
+   (A2 sin forma de código, A4, A6 mayor a 0,01) sí admiten «generar igual» y queda registrado quién (`Alerta.Aceptable`).
+
+### Desvíos de la implementación respecto de las maquetas (E7)
+
+Las pantallas siguen las maquetas. Lo que difiere, y por qué:
+
+| Maqueta | Qué se hizo distinto |
+|---|---|
+| `02-vista-previa-error` | No lleva «Reintentar lectura»: releer el mismo archivo da el mismo resultado. Queda «Cargar otro archivo» (y «Cambiar archivo»). Además muestra lo que tiene escrito cada celda a corregir |
+| `03c-descuadre-origen` | El diálogo lo usan también las otras bloqueantes aceptables (A2 inválido, A4): sin Debe/Haber/Diferencia, con la causa de la alerta. Solo A6 muestra los totales |
+| `04-resumen-generado`, `05-historial` | Sin «Abrir carpeta» ni «Descargar» desde el historial: la web corre en el servidor y no abre carpetas ni lee archivos del disco a partir de un valor de la base. El TXT está en la carpeta de destino; en el resultado de la generación sí hay «Descargar TXT» |
+| `06-configuracion-error` | Se agrega «Descargar sin guardar en la carpeta» en el resumen cuando la carpeta no sirve (la maqueta dice que «la descarga sigue disponible»). Esa generación queda en el historial como `(solo descarga)` |
+| `05-historial` | La columna Debe / Haber muestra el Haber debajo solo cuando difieren (los centavos informados) |
+| `04-resumen-error` | El aviso A16 y el de «ya existe» se vuelven a comprobar al publicar (revisión 1 de Codex): si apareció otra generación del mismo Excel, o el archivo cambió desde el aviso, se vuelve a pedir la confirmación. Si no se puede consultar A16 no se genera. Mientras se publica no se puede cambiar de paso |
+| Todas | Los números de los ejemplos eran ilustrativos: en la web salen de la planilla real (BANCOS: 32, 37, 37 y 34 asientos por mes; 90 alertas: 4 advertencias y 86 informativas) |
+
+Un usuario sin el permiso de una pantalla vuelve al ingreso, como en el resto de los módulos de la web.
 
 Consecuencia en los criterios de aceptación de §7: la versión anterior del Excel de BANCOS sigue dando **15 alertas A1**,
 ahora de severidad *Advertencia*, y el TXT se genera igual con esas 15 líneas sin cuenta. Los códigos que figuran en §7
@@ -147,7 +173,7 @@ asientos.Generaciones (                       -- una fila por TXT generado
     Parametros    NVARCHAR(MAX) NOT NULL,   -- JSON: meses elegidos, codificación, formato de fecha, numeración
     Asientos INT NOT NULL,  Lineas INT NOT NULL,
     TotalDebe DECIMAL(19,2) NOT NULL,  TotalHaber DECIMAL(19,2) NOT NULL,
-    ArchivoTxt NVARCHAR(260) NOT NULL,  HashTxt CHAR(64) NOT NULL )
+    ArchivoTxt NVARCHAR(400) NOT NULL,  HashTxt CHAR(64) NOT NULL )     -- 400 y no 260: se guarda la ruta completa; FechaHora es DATETIME2(0) (al segundo)
 -- A16: índice por (HashExcel, Parametros) para detectar «ya se generó»
 
 asientos.GeneracionAlertas (                  -- todas las alertas de esa generación
@@ -193,7 +219,7 @@ Una etapa = una pasada con tests y un commit chico. Después de cada una, se inf
 | E3 | Parser VARIOS (dos formatos de mes, notas, bloque de ejercicio anterior) | 3 | 05–08: 93/581; 05–09: 98/600 |
 | E4 | Validador A1–A13 y A15, descuadres de centavo informados (A5 y A6), detector de tipo y selección de meses | 4, 5 | 3 A5 en BANCOS, 4 A6 de 0,01 en DEVENGAMIENTOS, 15 A1 (advertencias) con la versión vieja |
 | E5 | `GeneradorTxt`, numeración, validaciones globales previas | 6 | Totales exactos de §7 y formato byte a byte |
-| E6 | Schema `asientos`, configuración, historial, A16 | 7, 8 | Test de persistencia y de «ya generado» |
+| E6 | Schema `asientos`, configuración, historial, A16; además la validación del archivo subido (`ArchivoSubido`) y el guardado del TXT que no pisa sin confirmar (`GuardadorTxt`) | 6, 7, 8 | Test de persistencia y de «ya generado» con una base LocalDB desechable; archivo con macros, con contraseña, dañado y «zip bomb» rechazados |
 | E7 | Pantallas en `Conciliador.Web` + permiso en el menú | 1-8 | Recorrido real con los tres Excel |
 | E8 | `docs/asientos-estudio/README.md` (cómo agregar un tipo de planilla, catálogo de alertas, configuración) y exportación del listado de alertas | 5, 8 | — |
 

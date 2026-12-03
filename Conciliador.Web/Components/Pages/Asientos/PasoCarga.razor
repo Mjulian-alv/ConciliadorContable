@@ -1,0 +1,141 @@
+@inject AccessGuard Access
+@inject AsientosCircuito C
+@* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4,8 - Paso 1 (maquetas 01-carga, 01-carga-vacio, 01-carga-error y 01-carga-meses): elegir el .xlsx, confirmar el tipo detectado y los meses. El archivo se valida (extensión, tamaño, macros, contraseña) antes de abrirlo. *@
+@if(C.Sesion==null)
+{
+    <section class="panel"><div class="drop @(C.ProblemasCarga.Count>0?"err":"")">
+        <div class="big" aria-hidden="true" style="@(C.ProblemasCarga.Count>0?"color:#c0604f":"")">@(C.ProblemasCarga.Count>0?"⚠":"⇪")</div>
+        <h2>@(leyendo?"Leyendo el archivo…":C.ProblemasCarga.Count>0?"No se pudo cargar el archivo":"Arrastrá la planilla acá")</h2>
+        <p>@(C.ProblemasCarga.Count>0?"Arrastrá otra planilla o elegí un archivo .xlsx":$"o elegí un archivo de tu equipo · solo .xlsx · hasta {C.Config.TamanoMaximoMB} MB")</p>
+        <span class="button primary">Elegir archivo…</span>
+        <InputFile OnChange="Elegir" accept=".xlsx" aria-label="Elegir la planilla de asientos (.xlsx)" disabled="@leyendo" />
+    </div></section>
+    @foreach(var p in C.ProblemasCarga)
+    {
+        <div class="notice error" role="alert"><strong>@p.Donde</strong> fue rechazado.<br /><strong>Causa:</strong> @p.Causa<br /><strong>Arreglo:</strong> @p.Arreglo</div>
+    }
+    @if(C.ProblemasCarga.Count==0)
+    {
+        <div class="intro-grid"><div><span class="intro-number">01</span><h3>BANCOS</h3><p>Una hoja por banco o cuenta, con los asientos de cada mes. Los asientos «INFORMATIVO — NO SE REGISTRA» se excluyen.</p></div>
+            <div><span class="intro-number">02</span><h3>DEVENGAMIENTOS</h3><p>Una hoja por mes (MM-AAAA). El concepto de cada asiento es el texto de su línea de encabezado.</p></div>
+            <div><span class="intro-number">03</span><h3>VARIOS</h3><p>Hojas por circuito con varios meses cada una. Las notas y aclaraciones debajo de un asiento se ignoran.</p></div></div>
+        @if(ultima!=null)
+        {
+            <div class="notice" role="status">Última generación: <strong>@ultima.FechaHora.ToString("dd/MM/yyyy HH:mm")</strong> · @ultima.ArchivoOrigen · @ultima.Asientos.ToString("N0") asientos · <a href="asientos/historial">ver en el historial</a></div>
+        }
+    }
+    else
+    {
+        <section class="panel"><div class="section-heading"><div><h2>Qué más se rechaza</h2><p>Cada rechazo dice dónde, por qué y cómo arreglarlo.</p></div></div>
+            <ul class="checks"><li class="no">.xlsm o .xls: se piden en .xlsx</li><li class="no">Más de @C.Config.TamanoMaximoMB MB (el máximo se cambia en Configuración)</li><li class="no">Archivo protegido con contraseña o dañado</li><li class="no">Libro con macros</li></ul></section>
+    }
+}
+else
+{
+    var s=C.Sesion;
+    <section class="panel"><div class="section-heading"><span class="step-number">1</span><div><h2>Archivo</h2></div></div>
+        <div class="file"><div><b>📄 @s.NombreArchivo</b><small>@AsientosVista.Tamano(s.Tamano) · SHA-256 <span class="hash">@AsientosVista.HashCorto(s.HashExcel)</span> · @s.Crudo.Hojas.Count hojas</small></div>
+            <div class="actions"><button @onclick="Cambiar">Cambiar archivo</button></div></div></section>
+    <div class="two">
+        <section class="panel"><div class="section-heading"><span class="step-number">2</span><div><h2>Tipo de planilla</h2></div></div>
+            <div class="cards3">
+            @foreach(var t in Tipos)
+            {
+                var on=s.Tipo==t.Tipo;
+                <div class="tipo @(on?"on":"")" role="radio" aria-checked="@on" tabindex="0" @onclick="() => ElegirTipo(t.Tipo)" @onkeydown="e => TeclaTipo(e,t.Tipo)">
+                    <b>@t.Nombre</b><span>@t.Descripcion</span>@if(s.Deteccion.Tipo==t.Tipo){<br /><em>DETECTADO AUTOMÁTICAMENTE</em>}
+                </div>
+            }
+            </div>
+            @if(s.Deteccion.Tipo==null){<div class="notice warn" role="status"><strong>No se reconoció el tipo de planilla.</strong> @s.Deteccion.Evidencia Elegí el tipo a mano: el libro se vuelve a leer con ese formato.</div>}
+            else if(s.Tipo!=s.Deteccion.Tipo){<p class="note">Detectado: @AsientosVista.Nombre(s.Deteccion.Tipo.Value). Elegiste otro tipo: cambia el concepto que lleva cada asiento, revisalo en la vista previa.</p>}
+            else{<p class="note">Detectado por: @s.Deteccion.Evidencia Si no es el tipo correcto, elegí otro: se vuelve a leer.</p>}
+        </section>
+        <section class="panel"><div class="section-heading"><span class="step-number">3</span><div><h2>Meses a incluir</h2></div></div>
+            @if(s.Libro==null){<p class="muted">Elegí el tipo de planilla para ver los meses.</p>}
+            else if(s.MesesDisponibles.Count==0){<div class="notice warn" role="status">Con el tipo @AsientosVista.Nombre(s.Tipo!.Value) no se encontró ningún asiento a registrar. Probá con otro tipo, o cargá otro archivo.</div>}
+            else
+            {
+                <div class="meses">
+                @foreach(var m in s.MesesDisponibles)
+                {
+                    var marcado=s.MesesElegidos.Contains(m.Mes);
+                    var fuera=s.RangoHabitual is {} r&&(m.Mes.CompareTo(r.Desde)<0||m.Mes.CompareTo(r.Hasta)>0);
+                    <div class="mes @(fuera?"warn":"")"><label><input type="checkbox" checked="@marcado" @onchange="e => AlternarMes(m.Mes,(bool)e.Value!)" /> <b>@m.Mes.Texto</b></label>
+                        <small>@m.Asientos asientos · @m.Lineas líneas<br />Debe: @AsientosVista.Importe(m.Debe)@if(fuera){<br /><span class="badge warn">Fuera del rango del nombre del archivo · A9</span>}</small></div>
+                }
+                </div>
+                @if(s.RangoHabitual is {} rango)
+                {
+                    var afuera=s.MesesDisponibles.Where(m=>m.Mes.CompareTo(rango.Desde)<0||m.Mes.CompareTo(rango.Hasta)>0).Select(m=>m.Mes.Texto).ToList();
+                    if(afuera.Count>0){<div class="notice" role="status"><strong>@string.Join(", ",afuera) @(afuera.Count==1?"aparece":"aparecen") en el libro</strong>, pero el nombre del archivo dice «@rango.Desde.Texto a @rango.Hasta.Texto». Decidí si se incluye: queda registrado en el historial.</div>}
+                }
+                else{<p class="note">El nombre del archivo no indica un rango: se incluyen todos los meses encontrados. Podés desmarcar los que no quieras.</p>}
+            }
+        </section>
+    </div>
+    @if(s.Libro!=null&&s.MesesDisponibles.Count>0)
+    {
+        <section class="panel"><div class="section-heading"><span class="step-number">4</span><div><h2>Hojas encontradas</h2><p>En el orden del Excel: es el orden de salida del TXT.</p></div></div>
+            <div class="table-wrap"><table><thead><tr><th>Hoja</th><th>Meses encontrados</th><th class="numeric">Asientos a registrar</th><th class="numeric">Informativos (excluidos)</th></tr></thead><tbody>
+            @foreach(var h in s.Libro.Hojas.Where(h=>h.Asientos.Count>0))
+            {
+                var meses=h.Asientos.Where(a=>a.Mes!=null).Select(a=>a.Mes!.Value).Distinct().OrderBy(m=>m).ToList();
+                <tr><td><b>@h.Nombre</b></td><td>@(meses.Count==0?"—":meses.Count==1?meses[0].Texto:meses[0].Texto+" a "+meses[^1].Texto)</td><td class="numeric">@h.Asientos.Count(a=>a.Estado==EstadoAsiento.Registrable)</td><td class="numeric"><span class="mini">@h.Asientos.Count(a=>a.Estado==EstadoAsiento.InformativoExcluido)</span></td></tr>
+            }
+            </tbody></table></div></section>
+        var reg=s.Validacion!.Asientos.Where(a=>a.Registra).ToList();
+        <div class="sum"><span>Selección: <strong>@reg.Count.ToString("N0")</strong> asientos a registrar · <strong>@reg.Sum(a=>a.Lineas.Count).ToString("N0")</strong> líneas · <strong>@s.Validacion.Asientos.Count(a=>a.Origen.Estado==EstadoAsiento.InformativoExcluido).ToString("N0")</strong> informativos excluidos · Debe <strong>@AsientosVista.Importe(reg.Sum(a=>a.TotalDebe))</strong></span>
+            <span class="actions"><button @onclick="Cambiar">Volver</button><button class="primary" disabled="@(reg.Count==0)" @onclick="VistaPrevia">Ver vista previa →</button></span></div>
+    }
+}
+@code {
+    [Parameter] public EventCallback Cambio { get; set; }
+    bool leyendo;
+    Generacion? ultima;
+    record TipoInfo(TipoPlanilla Tipo,string Nombre,string Descripcion);
+    static readonly TipoInfo[] Tipos={
+        new(TipoPlanilla.Bancos,"BANCOS","Una hoja por banco o cuenta. Marcador «MES mm/aaaa» y encabezados «ASIENTO n»."),
+        new(TipoPlanilla.Devengamientos,"DEVENGAMIENTOS","Una hoja por mes, nombrada MM-AAAA. Cada asiento con su línea de encabezado."),
+        new(TipoPlanilla.Varios,"VARIOS","Hojas por circuito (ventas, compras, cajas…). Varios meses por hoja, uno debajo de otro."),
+    };
+    protected override async Task OnInitializedAsync()
+    {
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - La última generación es un dato del historial: se lee solo si el permiso sigue vigente (revisión 2 de Codex, hallazgo 6).
+        if(C.Sesion==null){try{await Access.Require("AsientosGenerar");ultima=await Task.Run(HistorialStorage.Ultima);}catch(Exception){ultima=null;}}
+    }
+    async Task Elegir(InputFileChangeEventArgs e)
+    {
+        var f=e.File;
+        C.ProblemasCarga=Array.Empty<ProblemaArchivo>();C.Resultado=null;
+        try
+        {
+            await Access.Require("AsientosGenerar");
+            // Primero lo que se sabe sin leer: un archivo de 300 MB se rechaza por el tamaño que declara el navegador, sin copiarlo a memoria.
+            var previos=AsientosEstudio.Core.ArchivoSubido.ValidarPrevio(f.Name,f.Size,C.Config.TamanoMaximoBytes);
+            if(previos.Count>0){C.ProblemasCarga=previos;C.Sesion=null;return;}
+            leyendo=true;StateHasChanged();
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - El cupo de carga se pide antes de copiar el archivo a memoria (revisión 2 de Codex, hallazgo 4): quien espera no retiene su archivo.
+            var r=await SesionAsientos.CargarConCupoAsync(f.Name,async()=>
+            {
+                using var ms=new MemoryStream();await using var origen=f.OpenReadStream(C.Config.TamanoMaximoBytes);await origen.CopyToAsync(ms);return ms.ToArray();
+            },C.Config);
+            C.ProblemasCarga=r.Problemas;C.Sesion=r.Sesion;C.Paso=AsientosCircuito.PasoCarga;
+        }
+        catch(UnauthorizedAccessException ex){C.ProblemasCarga=new[]{new ProblemaArchivo("sesión",ex.Message,"Volvé a ingresar.")};C.Sesion=null;}
+        catch(Exception){C.ProblemasCarga=new[]{new ProblemaArchivo($"archivo subido «{Path.GetFileName(f.Name)}»","no se pudo leer el archivo.","Probá de nuevo; si sigue, avisá a sistemas.")};C.Sesion=null;}
+        finally{leyendo=false;await Cambio.InvokeAsync();}
+    }
+    async Task Cambiar(){C.Reiniciar();await Cambio.InvokeAsync();}
+    async Task ElegirTipo(TipoPlanilla tipo){if(C.Sesion!=null&&C.Sesion.Tipo!=tipo){C.Sesion.ElegirTipo(tipo);await Cambio.InvokeAsync();}}
+    async Task TeclaTipo(KeyboardEventArgs e,TipoPlanilla tipo){if(e.Key is "Enter" or " ")await ElegirTipo(tipo);}
+    async Task AlternarMes(Mes mes,bool marcado)
+    {
+        var s=C.Sesion!;
+        var nuevos=s.MesesElegidos.ToHashSet();
+        if(marcado)nuevos.Add(mes);else nuevos.Remove(mes);
+        s.ElegirMeses(nuevos);
+        await Cambio.InvokeAsync();
+    }
+    async Task VistaPrevia(){C.Paso=AsientosCircuito.PasoVistaPrevia;await Cambio.InvokeAsync();}
+}

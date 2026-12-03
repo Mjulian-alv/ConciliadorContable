@@ -14,7 +14,8 @@
     }
     else
     {
-        @foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador})
+        @* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - El módulo «Asientos para el estudio» aparece en el inicio junto a los otros dos. *@
+        @foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador,MenuPrincipal.ModAsientos})
         {
             <div class="grp">@modulo</div>
             <div class="cards">
