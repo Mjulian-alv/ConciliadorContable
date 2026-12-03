@@ -20,11 +20,14 @@ public static class ArchivoSubido
     private static readonly byte[] FirmaZip = { 0x50, 0x4B, 0x03, 0x04 };
     private static readonly byte[] FirmaOle = { 0xD0, 0xCF, 0x11, 0xE0 };
 
-    /// <summary>Lista vacía = el archivo se puede abrir. Con el primer problema ya alcanza para rechazarlo; se devuelven todos los que se detecten sin abrir el libro.</summary>
-    public static IReadOnlyList<ProblemaArchivo> Validar(string? nombre, Stream contenido, long tamanoMaximoBytes)
+    /// <summary>
+    /// Lo que se puede saber SIN leer el contenido: extensión, vacío y tamaño. Es lo primero que se mira en la web, antes de pedirle al navegador los bytes: un archivo de 300 MB
+    /// se rechaza por su tamaño declarado sin copiarlo a memoria.
+    /// </summary>
+    public static IReadOnlyList<ProblemaArchivo> ValidarPrevio(string? nombre, long tamano, long tamanoMaximoBytes)
     {
         var p = new List<ProblemaArchivo>();
-        var donde = string.IsNullOrWhiteSpace(nombre) ? "archivo subido" : $"archivo subido «{Path.GetFileName(nombre)}»";
+        var donde = Donde(nombre);
         var ext = Path.GetExtension(nombre ?? "").ToLowerInvariant();
 
         if (ext == ".xlsm")
@@ -34,22 +37,32 @@ public static class ArchivoSubido
             p.Add(new(donde + (ext.Length > 0 ? $" (extensión {ext})" : " (sin extensión)"), "solo se aceptan libros de Excel en formato .xlsx.",
                 "En Excel, Archivo → Guardar como → Libro de Excel (.xlsx) y volvé a cargarlo."));
 
-        long largo;
-        try { largo = contenido.Length; }
-        catch (NotSupportedException) { p.Add(new(donde, "no se pudo medir el tamaño del archivo.", "Volvé a cargarlo.")); return p; }
-
-        if (largo == 0)
+        if (tamano == 0)
         {
             p.Add(new(donde, "el archivo está vacío.", "Verificá que se haya guardado bien y volvé a cargarlo."));
             return p;
         }
-        if (largo > tamanoMaximoBytes)
+        if (tamano > tamanoMaximoBytes)
         {
-            p.Add(new(donde, $"pesa {Mb(largo)} y el máximo es {Mb(tamanoMaximoBytes)}.",
+            p.Add(new(donde, $"pesa {Mb(tamano)} y el máximo es {Mb(tamanoMaximoBytes)}.",
                 "Quitá del libro las hojas que no hacen falta, o subí el tamaño máximo en Configuración."));
             return p;
         }
+        return p;
+    }
+
+    private static string Donde(string? nombre) => string.IsNullOrWhiteSpace(nombre) ? "archivo subido" : $"archivo subido «{Path.GetFileName(nombre)}»";
+
+    /// <summary>Lista vacía = el archivo se puede abrir. Con el primer problema ya alcanza para rechazarlo; se devuelven todos los que se detecten sin abrir el libro.</summary>
+    public static IReadOnlyList<ProblemaArchivo> Validar(string? nombre, Stream contenido, long tamanoMaximoBytes)
+    {
+        long largo;
+        try { largo = contenido.Length; }
+        catch (NotSupportedException) { return new[] { new ProblemaArchivo(Donde(nombre), "no se pudo medir el tamaño del archivo.", "Volvé a cargarlo.") }; }
+
+        var p = ValidarPrevio(nombre, largo, tamanoMaximoBytes).ToList();
         if (p.Count > 0) return p; // ya se sabe que se rechaza; no hace falta abrirlo para decir lo mismo con otras palabras
+        var donde = Donde(nombre);
 
         // Es un .xlsx de tamaño aceptable: se mira qué hay adentro.
         contenido.Position = 0;

@@ -67,8 +67,55 @@ static class MuestrasTests
         return Math.Abs(dif) == 0.01m ? "" : $"difiere en {dif} y no en 0,01";
     }
 
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4,5,6 - Lo mismo que hace la web, por el mismo camino (SesionAsientos): archivo subido → tipo → meses → TXT.
+    static SesionAsientos Sesion(string archivo)
+    {
+        var r = SesionAsientos.Cargar(archivo, File.ReadAllBytes(Path.Combine(Carpeta(), archivo)), new ConfiguracionAsientos());
+        Afirmar.Verdad(r.Ok, string.Join(" / ", r.Problemas.Select(p => p.Texto)));
+        return r.Sesion!;
+    }
+
+    static void ProbarSesion(Action<string, Action> test)
+    {
+        test("Sesión real: los tres Excel se aceptan como archivo subido y se detecta su tipo solo", () =>
+        {
+            Afirmar.Igual(TipoPlanilla.Bancos, Sesion("BANCOS FCE 2027.xlsx").Tipo!.Value);
+            Afirmar.Igual(TipoPlanilla.Devengamientos, Sesion("ASIENTO DEVENGAMIENTOS.xlsx").Tipo!.Value);
+            Afirmar.Igual(TipoPlanilla.Varios, Sesion("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx").Tipo!.Value);
+        });
+        test("Sesión real VARIOS: el nombre dice 05 a 08, septiembre aparece como A9 y al elegir solo 05–08 salen 93 asientos y 581 líneas", () =>
+        {
+            var s = Sesion("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx");
+            Afirmar.Igual("09/2026", s.Validacion!.De("A9").Single().Mes!.Value.Texto); Afirmar.Igual(5, s.MesesDisponibles.Count);
+            var antes = s.Generar(new OpcionesTxt());
+            Afirmar.Igual(98, antes.Plan.Asientos.Count, "con septiembre"); Afirmar.Igual(600, antes.Lineas);
+            s.ElegirMeses(s.MesesDisponibles.Select(m => m.Mes).Where(m => m.CompareTo(new Mes(2026, 8)) <= 0));
+            var r = s.Generar(new OpcionesTxt());
+            Afirmar.Igual(93, r.Plan.Asientos.Count, "05–08"); Afirmar.Igual(581, r.Lineas); Afirmar.Verdad(s.Validacion!.De("A9").Count() == 1, "A9 sigue informando que septiembre existe");
+            Afirmar.Igual("ASIENTOS VARIOS 05-2026 a 08-2026 05-2026 a 08-2026.txt", s.NombreSugerido());
+        });
+        test("Sesión real DEVENGAMIENTOS: el TXT generado por la sesión es idéntico, byte por byte, al del estudio", () =>
+        {
+            var r = Sesion("ASIENTO DEVENGAMIENTOS.xlsx").Generar(new OpcionesTxt());
+            Afirmar.Verdad(r.Ok, "validaciones"); Afirmar.Verdad(r.Bytes!.AsSpan().SequenceEqual(File.ReadAllBytes(Path.Combine(Carpeta(), "ASIENTO DEVENGAMIENTOS.txt"))), "bytes idénticos");
+        });
+        test("Sesión real BANCOS: el TXT, el CSV de alertas y la vista previa salen del mismo recorrido; 140 asientos y 38 informativos en el árbol", () =>
+        {
+            var s = Sesion("BANCOS FCE 2027.xlsx");
+            var arbol = VistaPrevia.Arbol(s.Validacion!, s.Libro!);
+            Afirmar.Igual("05/2026,06/2026,07/2026,08/2026", string.Join(",", arbol.Select(n => n.Mes!.Value.Texto))); Afirmar.Igual(140, arbol.Sum(n => n.Asientos));
+            Afirmar.Igual(14, arbol[0].Hojas.Count); Afirmar.Igual("BBVA", arbol[0].Hojas[0].Hoja);
+            var c = VistaPrevia.ContarPorEstado(s.Validacion!); Afirmar.Igual(38, c[EstadoVista.Omitido], "omitidos"); Afirmar.Igual(178, c.Values.Sum(), "todos");
+            Afirmar.Igual(3, VistaPrevia.Asientos(s.Validacion!, new Mes(2026, 7), "MACRO 663", EstadoVista.Advertencia).Count + VistaPrevia.Asientos(s.Validacion!, new Mes(2026, 8), "MACRO 663", EstadoVista.Advertencia).Count + VistaPrevia.Asientos(s.Validacion!, new Mes(2026, 7), "BNA CA", EstadoVista.Advertencia).Count, "los 3 asientos con un centavo");
+            var csv = System.Text.Encoding.UTF8.GetString(ExportadorAlertas.ACsv(s.Validacion!.Alertas));
+            Afirmar.Verdad(csv.Contains("A5;") && csv.Contains("A7;") && csv.Contains("A3;"), "A3, A5 y A7 en el listado");
+            var r = s.Generar(new OpcionesTxt()); Afirmar.Igual(965, r.Lineas); Afirmar.Igual(0.01m * -1, r.Plan.Diferencia);
+        });
+    }
+
     static void ProbarEtapa5(Action<string, Action> test)
     {
+        ProbarSesion(test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4, 5, 6
         test("TXT real DEVENGAMIENTOS: sale IDÉNTICO, byte por byte, al archivo que el estudio ya recibió (44 asientos, 156 líneas, CRLF, Windows-1252)", () =>
         {
             var r = Generar(Devengamientos());

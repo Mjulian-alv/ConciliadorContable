@@ -11,6 +11,8 @@ public enum NumeracionAsientos
     ReiniciaPorFecha,
 }
 
+public sealed record ResumenSalidaMes(DateTime Fecha, int Asientos, int Lineas, int NumeroDesde, int NumeroHasta);
+
 public sealed record AsientoSalida(int Numero, DateTime Fecha, AsientoCalculado Asiento)
 {
     public string Concepto => Asiento.Origen.Concepto;
@@ -25,6 +27,11 @@ public sealed class PlanDeSalida
     public decimal TotalHaber => Asientos.Sum(a => a.Asiento.TotalHaber);
     /// <summary>Debe − Haber de todo el archivo. Puede ser de centavos: los descuadres de un centavo se informan, no se ajustan.</summary>
     public decimal Diferencia => TotalDebe - TotalHaber;
+
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Lo que muestra la tabla «Qué va a contener el TXT» (maqueta 04): por mes, la fecha, los asientos, las líneas y el rango de numeración.
+    public IReadOnlyList<ResumenSalidaMes> PorMes() =>
+        Asientos.GroupBy(a => a.Fecha).OrderBy(g => g.Key)
+            .Select(g => new ResumenSalidaMes(g.Key, g.Count(), g.Sum(a => a.Asiento.Lineas.Count), g.Min(a => a.Numero), g.Max(a => a.Numero))).ToList();
 
     public static PlanDeSalida Armar(LibroLeido libro, ResultadoValidacion resultado, NumeracionAsientos numeracion = NumeracionAsientos.CorrelativoGlobal)
     {

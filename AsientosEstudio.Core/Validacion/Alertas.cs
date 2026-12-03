@@ -46,6 +46,10 @@ public sealed record Alerta
     public ResolucionAlerta Resolucion { get; init; } = ResolucionAlerta.Ninguna;
     public string? ResueltaPor { get; init; }
 
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 5 - Qué bloqueantes admiten «generar igual». M1 (sin mes) no: no hay fecha para escribir el asiento. A11 (importe sin valor calculado) tampoco:
+    // aceptarla equivaldría a leer la celda como cero en silencio, que es justo lo que la alerta evita. Esas dos solo se arreglan corrigiendo el Excel.
+    public bool Aceptable => Severidad == Severidad.Bloqueante && Codigo is not ("M1" or "A11");
+
     /// <summary>Bloquea la generación: es bloqueante y nadie la resolvió ni la aceptó.</summary>
     public bool BloqueaGeneracion => Severidad == Severidad.Bloqueante && Resolucion is ResolucionAlerta.Ninguna;
 }
