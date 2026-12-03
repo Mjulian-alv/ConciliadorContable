@@ -75,6 +75,16 @@ static class GuardadorTxtTests
             Afirmar.Verdad(otra.Ok, otra.Error ?? ""); Afirmar.Igual("nuevo", File.ReadAllText(ruta));
             Afirmar.Igual(1, Directory.GetFileSystemEntries(c).Length, "sin temporales");
         }));
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Revisión 2 de Codex (hallazgo 3): el reemplazo también comprueba la versión después de escribir el temporal.
+        test("Guardar: la versión se comprueba también justo antes del reemplazo (aquí con la versión observada ya vieja, sin que cambie nada durante el guardado)", () => ConCarpeta(c =>
+        {
+            var ruta = Path.Combine(c, "a.txt");
+            File.WriteAllBytes(ruta, B("original"));
+            var vista = GuardadorTxt.Version(c, "a.txt");
+            File.WriteAllBytes(ruta, B("cambiado por otra persona")); // de otro largo: la versión es tamaño + fecha de escritura, y dos escrituras seguidas pueden compartir fecha
+            var r = GuardadorTxt.Guardar(c, "a.txt", new byte[1024], SiYaExiste.Pisar, vista);
+            Afirmar.Verdad(!r.Ok && r.Cambio, r.Error ?? ""); Afirmar.Igual("cambiado por otra persona", File.ReadAllText(ruta)); Afirmar.Igual(1, Directory.GetFileSystemEntries(c).Length, "sin temporales");
+        }));
         test("Guardar: si el archivo desapareció después del aviso tampoco se pisa a ciegas (la versión cambió)", () => ConCarpeta(c =>
         {
             File.WriteAllBytes(Path.Combine(c, "a.txt"), B("original"));

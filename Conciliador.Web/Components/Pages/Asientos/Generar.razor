@@ -16,19 +16,27 @@
     else{<span class="@clase" role="listitem">@Nombres[i]</span>}
 }
 </div>
-@switch(C.Paso)
+@* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Los pasos se montan recién cuando la configuración terminó de cargarse (revisión 2 de Codex, hallazgo 5): si no, el resumen se armaba con la configuración vieja y después la mostraba con la nueva. *@
+@if(!configLista){<p class="muted">Cargando…</p>}
+else
 {
-    case AsientosCircuito.PasoCarga: <PasoCarga Cambio="Refrescar" /> break;
-    case AsientosCircuito.PasoVistaPrevia: <PasoVistaPrevia Cambio="Refrescar" /> break;
-    case AsientosCircuito.PasoAlertas: <PasoAlertas Cambio="Refrescar" /> break;
-    default: <PasoResumen Cambio="Refrescar" /> break;
+    switch(C.Paso)
+    {
+        case AsientosCircuito.PasoCarga: <PasoCarga Cambio="Refrescar" /> break;
+        case AsientosCircuito.PasoVistaPrevia: <PasoVistaPrevia Cambio="Refrescar" /> break;
+        case AsientosCircuito.PasoAlertas: <PasoAlertas Cambio="Refrescar" /> break;
+        default: <PasoResumen Cambio="Refrescar" /> break;
+    }
 }
 @code {
+    bool configLista;
     static readonly string[] Nombres={"1 · Cargar y detectar","2 · Vista previa","3 · Alertas","4 · Generar"};
     protected override async Task OnInitializedAsync()
     {
         // Los parámetros del TXT (y el tamaño máximo del Excel) salen de la configuración guardada; si la base no responde se sigue con los valores de fábrica y se avisa en el resumen.
-        try{C.Config=await Task.Run(ConfiguracionStorage.Obtener);}catch(Exception){}
+        // No se recarga mientras se publica: cambiaría la configuración bajo una generación en curso (el resumen ya tiene la suya congelada).
+        if(!C.Generando){try{C.Config=await Task.Run(ConfiguracionStorage.Obtener);}catch(Exception){}}
+        configLista=true;
     }
     // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Idem: el clic ya no se ofrece, y acá se vuelve a comprobar por si llegó igual (revisión 1 de Codex, hallazgo 3).
     void IrA(int paso){if(C.Generando)return;C.Paso=paso;}

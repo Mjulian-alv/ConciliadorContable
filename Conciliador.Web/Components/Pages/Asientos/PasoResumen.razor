@@ -95,7 +95,8 @@ else
         var parametros=s.Parametros(opciones);
         snap=new Instantanea(txt,parametros,s.HashExcel,s.NombreArchivo,s.Validacion!.Alertas,C.Config.CarpetaDestino,C.Config.Codificacion==CodificacionTxt.Utf8?"UTF-8":"Windows-1252");
         // Si la consulta de A16 falla NO se asume que no hay previa: no se genera hasta poder comprobarlo.
-        try{previa=await Task.Run(()=>HistorialStorage.BuscarPrevia(s.HashExcel,parametros));a16Ok=true;}catch(Exception){previa=null;a16Ok=false;}
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - La consulta de A16 lee el historial: exige el permiso vigente (revisión 2 de Codex, hallazgo 6); si se deniega, no se puede comprobar y no se genera.
+        try{await Access.Require("AsientosGenerar");previa=await Task.Run(()=>HistorialStorage.BuscarPrevia(s.HashExcel,parametros));a16Ok=true;}catch(Exception){previa=null;a16Ok=false;}
         var probada=await Task.Run(()=>ConfiguracionAsientos.ProbarCarpeta(snap.Carpeta));
         carpeta=(probada.Ok,probada.Mensaje);
         conflicto=false;
@@ -145,7 +146,8 @@ else
                 creado=!r.YaExistia||modo==SiYaExiste.OtroNombre; // lo que se pisó no se puede devolver; lo nuevo sí se puede sacar
                 return r.Ruta!;
             }
-            void Compensar(string publicada){if(creado){try{File.Delete(publicada);}catch(IOException){}catch(UnauthorizedAccessException){}}}
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Solo se borra si el archivo sigue siendo EL NUESTRO (mismos bytes): si otra persona lo reemplazó en el medio, no se toca (revisión 2 de Codex, hallazgo 2).
+            void Compensar(string publicada){if(creado){try{if(File.ReadAllBytes(publicada).AsSpan().SequenceEqual(bytes))File.Delete(publicada);}catch(IOException){}catch(UnauthorizedAccessException){}}}
             int id;
             try{id=await Task.Run(()=>HistorialStorage.RegistrarPublicando(nueva,previaConfirmada,Publicar,Compensar));}
             catch(GuardadoFallidoException ex)
@@ -153,6 +155,11 @@ else
                 var r=ex.Resultado;
                 if(r.Cambio||(r.YaExistia&&modo==SiYaExiste.NoGuardar)){conflicto=true;versionVista=r.VersionVista;}
                 if(r.Cambio||!conflicto)error=r.Error;
+                return;
+            }
+            catch(PublicacionIncierta ex)
+            {
+                error=$"El archivo se guardó en «{ex.Ruta}» pero no se pudo confirmar su registro en el historial (la base no respondió). No lo borres ni lo vuelvas a generar: avisá a sistemas para revisar el historial.";
                 return;
             }
             catch(GeneracionDuplicadaException ex)

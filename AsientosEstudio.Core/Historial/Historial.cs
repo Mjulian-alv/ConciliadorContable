@@ -46,6 +46,16 @@ public sealed class GeneracionDuplicadaException : Exception
     public GeneracionDuplicadaException(Generacion previa) : base("Este Excel ya se generó con los mismos parámetros.") => Previa = previa;
 }
 
+/// <summary>
+/// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - El TXT se escribió pero no se pudo saber si el historial lo registró (la base dejó de responder en el COMMIT). El archivo se conserva en
+/// <see cref="Ruta"/>: borrarlo a ciegas podía dejar un registro de un archivo que ya no está (revisión 2 de Codex, hallazgo 1).
+/// </summary>
+public sealed class PublicacionIncierta : Exception
+{
+    public string Ruta { get; }
+    public PublicacionIncierta(string ruta, Exception causa) : base("El archivo se guardó pero no se pudo confirmar su registro en el historial.", causa) => Ruta = ruta;
+}
+
 /// <summary>Una fila del historial, con los conteos de alertas que muestra la lista.</summary>
 public sealed class Generacion
 {

@@ -49,10 +49,21 @@ public static class HistorialStorage
             cn.Execute("UPDATE asientos.Generaciones SET ArchivoTxt = @Ruta WHERE Id = @Id", new { Ruta = Cortar(ruta, 400), Id = id }, tx);
             tx.Commit();
         }
-        catch
+        catch (Exception ex)
         {
-            try { compensar?.Invoke(ruta); } catch (Exception) { /* no se pudo sacar el archivo: se informa el error original */ }
-            throw;
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Un error en el COMMIT no prueba que no se confirmó (la respuesta puede perderse después de confirmar): antes de sacar el archivo se mira,
+            // desde OTRA conexión, si la generación quedó registrada (revisión 2 de Codex, hallazgo 1). Si quedó, es un éxito; si no, se compensa; si no se puede saber, el archivo se CONSERVA y se avisa.
+            try { tx.Rollback(); } catch (Exception) { /* ya confirmada o conexión caída */ }
+            bool? registrada = null;
+            try
+            {
+                using var otra = AsientosDb.Open();
+                registrada = otra.ExecuteScalar<int>("SELECT COUNT(*) FROM asientos.Generaciones WHERE Id = @Id AND ArchivoTxt = @Ruta", new { Id = id, Ruta = Cortar(ruta, 400) }) > 0;
+            }
+            catch (Exception) { /* sin saber */ }
+            if (registrada == true) return id;
+            if (registrada == false) { try { compensar?.Invoke(ruta); } catch (Exception) { /* no se pudo sacar el archivo: se informa el error original */ } throw; }
+            throw new PublicacionIncierta(ruta, ex);
         }
         return id;
     }

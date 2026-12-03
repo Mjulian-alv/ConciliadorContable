@@ -18,6 +18,14 @@ public static class LimiteDeCargas
     internal static SemaphoreSlim Semaforo { get; } = new(Simultaneas, Simultaneas);
     /// <summary>Solo para pruebas: cuántos permisos libres quedan.</summary>
     public static int Libres => Semaforo.CurrentCount;
+    /// <summary>Solo para pruebas: ocupa y libera un cupo sin cargar nada.</summary>
+    public static void TomarParaPruebas() => Semaforo.Wait();
+    public static void SoltarParaPruebas() => Semaforo.Release();
+
+    internal static ResultadoCarga Ocupado(string nombre) => new()
+    {
+        Problemas = new[] { new ProblemaArchivo($"archivo subido «{Path.GetFileName(nombre)}»", "hay otras cargas de Excel en proceso y el servidor no puede abrir otra todavía.", "Esperá un momento y volvé a cargarlo.") },
+    };
 }
 
 public sealed class SesionAsientos
@@ -54,12 +62,21 @@ public sealed class SesionAsientos
     // todos los módulos. Con más de LimiteDeCargas.Simultaneas a la vez las demás esperan; si la espera pasa de unos segundos se avisa que hay que reintentar, en vez de agotar la memoria.
     public static ResultadoCarga Cargar(string nombre, byte[] bytes, ConfiguracionAsientos configuracion)
     {
-        if (!LimiteDeCargas.Semaforo.Wait(LimiteDeCargas.Espera))
-            return new ResultadoCarga
-            {
-                Problemas = new[] { new ProblemaArchivo($"archivo subido «{Path.GetFileName(nombre)}»", "hay otras cargas de Excel en proceso y el servidor no puede abrir otra todavía.", "Esperá un momento y volvé a cargarlo.") },
-            };
+        if (!LimiteDeCargas.Semaforo.Wait(LimiteDeCargas.Espera)) return LimiteDeCargas.Ocupado(nombre);
         try { return CargarSinLimite(nombre, bytes, configuracion); }
+        finally { LimiteDeCargas.Semaforo.Release(); }
+    }
+
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Versión asíncrona para la web (revisión 2 de Codex, hallazgo 4): el cupo se pide ANTES de copiar el archivo subido a memoria y se mantiene hasta
+    // terminar de leerlo; quien espera no retiene el archivo ni un hilo. <paramref name="obtenerBytes"/> corre ya con el cupo adquirido.
+    public static async Task<ResultadoCarga> CargarConCupoAsync(string nombre, Func<Task<byte[]>> obtenerBytes, ConfiguracionAsientos configuracion, CancellationToken ct = default)
+    {
+        if (!await LimiteDeCargas.Semaforo.WaitAsync(LimiteDeCargas.Espera, ct).ConfigureAwait(false)) return LimiteDeCargas.Ocupado(nombre);
+        try
+        {
+            var bytes = await obtenerBytes().ConfigureAwait(false);
+            return await Task.Run(() => CargarSinLimite(nombre, bytes, configuracion), ct).ConfigureAwait(false);
+        }
         finally { LimiteDeCargas.Semaforo.Release(); }
     }
 

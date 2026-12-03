@@ -78,7 +78,7 @@ else
     async Task<bool> Permitido()
     {
         try{await Access.Require("AsientosGenerar");return true;}
-        catch(UnauthorizedAccessException ex){lista=new();alertas=null;abierta=0;error=ex.Message;return false;}
+        catch(UnauthorizedAccessException ex){lista=new();alertas=null;abierta=0;versionDetalle++;error=ex.Message;return false;}
     }
     async Task Cargar()
     {
@@ -91,18 +91,27 @@ else
         }
         catch(Exception){lista??=new();error="No se pudo leer el historial. Probá de nuevo; si sigue, avisá a sistemas.";}
     }
-    async Task Limpiar(){tipo=null;sinCuenta=aceptadas=false;texto="";abierta=0;await Cargar();}
-    async Task FiltrarTipo(TipoPlanilla t){tipo=tipo==t?null:t;abierta=0;await Cargar();}
-    async Task AlternarSinCuenta(){sinCuenta=!sinCuenta;abierta=0;await Cargar();}
-    async Task AlternarAceptadas(){aceptadas=!aceptadas;abierta=0;await Cargar();}
+    async Task Limpiar(){tipo=null;sinCuenta=aceptadas=false;texto="";abierta=0;versionDetalle++;await Cargar();}
+    async Task FiltrarTipo(TipoPlanilla t){tipo=tipo==t?null:t;abierta=0;versionDetalle++;await Cargar();}
+    async Task AlternarSinCuenta(){sinCuenta=!sinCuenta;abierta=0;versionDetalle++;await Cargar();}
+    async Task AlternarAceptadas(){aceptadas=!aceptadas;abierta=0;versionDetalle++;await Cargar();}
     async Task Alternar(Generacion g)
     {
-        if(abierta==g.Id){abierta=0;return;}
+        if(abierta==g.Id){abierta=0;versionDetalle++;return;}
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Cada respuesta de alertas lleva el número de su solicitud y se descarta si mientras tanto se abrió otro detalle, se cerró o se cambió el filtro
+        // (revisión 2 de Codex, hallazgo 7): una respuesta lenta de A ya no pisa las alertas de B.
+        var solicitud=++versionDetalle;
         if(!await Permitido())return;
+        if(solicitud!=versionDetalle)return;
         abierta=g.Id;alertas=null;
-        try{alertas=await Task.Run(()=>HistorialStorage.Alertas(g.Id));}
-        catch(Exception){alertas=new();error="No se pudieron leer las alertas de esa generación.";}
+        try
+        {
+            var leidas=await Task.Run(()=>HistorialStorage.Alertas(g.Id));
+            if(solicitud==versionDetalle&&abierta==g.Id)alertas=leidas;
+        }
+        catch(Exception){if(solicitud==versionDetalle){alertas=new();error="No se pudieron leer las alertas de esa generación.";}}
     }
+    int versionDetalle;
     async Task Exportar(Generacion g)
     {
         try

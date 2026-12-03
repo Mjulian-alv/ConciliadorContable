@@ -135,6 +135,25 @@ static class SesionTests
             s.ElegirMeses(s.MesesElegidos); s.Aceptar(a6, "Otra Persona"); // revalida y vuelve a aceptar
             Afirmar.Igual(hora, s.Validacion!.Alertas.Single(a => a.Codigo == "A6").ResueltaEn, "la hora original se conserva");
         });
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Revisión 2 de Codex (hallazgo 4): el cupo de carga se pide antes de tener el archivo en memoria.
+        test("Carga con cupo: el cupo se pide antes de leer el archivo, se libera al terminar o fallar, y con el límite lleno se rechaza sin pedir los bytes", () =>
+        {
+            var antes = LimiteDeCargas.Libres;
+            var pidio = 0;
+            var ok = SesionAsientos.CargarConCupoAsync("BANCOS PRUEBA.xlsx", () => { pidio++; Afirmar.Igual(antes - 1, LimiteDeCargas.Libres, "con el cupo tomado al pedir los bytes"); return Task.FromResult(Bancos(("BBVA", new[] { Cuadra("05/2026") }))); }, Cfg).GetAwaiter().GetResult();
+            Afirmar.Verdad(ok.Ok && pidio == 1, "cargó"); Afirmar.Igual(antes, LimiteDeCargas.Libres, "cupo liberado");
+            try { SesionAsientos.CargarConCupoAsync("x.xlsx", () => throw new IOException("se cortó la subida"), Cfg).GetAwaiter().GetResult(); } catch (IOException) { }
+            Afirmar.Igual(antes, LimiteDeCargas.Libres, "cupo liberado aunque falle la subida");
+            var espera = LimiteDeCargas.Espera; LimiteDeCargas.Espera = TimeSpan.FromMilliseconds(50);
+            try
+            {
+                for (var i = 0; i < antes; i++) LimiteDeCargas.TomarParaPruebas();
+                var lleno = SesionAsientos.CargarConCupoAsync("y.xlsx", () => { pidio++; return Task.FromResult(Array.Empty<byte>()); }, Cfg).GetAwaiter().GetResult();
+                Afirmar.Verdad(!lleno.Ok && lleno.Problemas.Single().Causa.Contains("otras cargas") && pidio == 1, "rechazada sin pedir el archivo");
+            }
+            finally { for (var i = LimiteDeCargas.Libres; i < antes; i++) LimiteDeCargas.SoltarParaPruebas(); LimiteDeCargas.Espera = espera; }
+            Afirmar.Igual(antes, LimiteDeCargas.Libres, "cupos restaurados");
+        });
         test("A11 no se acepta ni forzando la decisión: el importe sin valor calculado solo se arregla en el Excel", () =>
         {
             var libro = new LibroLeido

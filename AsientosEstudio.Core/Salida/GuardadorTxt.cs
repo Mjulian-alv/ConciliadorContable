@@ -75,6 +75,10 @@ public static class GuardadorTxt
             if (!existia || siYaExiste == SiYaExiste.Pisar)
             {
                 var destino = Path.Combine(carpeta, nombre);
+                // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Se repite la comprobación de la versión JUSTO antes del reemplazo, después de escribir el temporal (revisión 2 de Codex, hallazgo 3):
+                // en una carpeta lenta (red) pasa tiempo entre la primera comprobación y el reemplazo. Queda una ventana de milisegundos entre esta comprobación y el Move: no hay exclusión entre procesos.
+                if (siYaExiste == SiYaExiste.Pisar && versionObservada is { } vistaAntes && Version(carpeta, nombre) != vistaAntes)
+                    return new(false, destino, Existe(carpeta, nombre), $"El archivo «{nombre}» cambió en la carpeta de destino mientras se preparaba el reemplazo. No se pisó: revisá el resumen y confirmá de nuevo.", Cambio: true, VersionVista: Version(carpeta, nombre));
                 File.Move(temporal, destino, overwrite: siYaExiste == SiYaExiste.Pisar);
                 return new(true, destino, existia, null);
             }

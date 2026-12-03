@@ -128,6 +128,8 @@ Con los Excel reales, el TXT de DEVENGAMIENTOS sale **idéntico byte por byte** 
 - **Límites conocidos:** no hay tope de complejidad (cantidad de celdas) del libro ni medición real de memoria: un libro dentro de los 150 MB descomprimidos todavía se materializa entero en el servidor.
   La exclusión de «pisar» es dentro del proceso; otro proceso o el Explorador pueden escribir en la carpeta entre la comprobación y el reemplazo (se acota a milisegundos, no se elimina).
   Si se pisó un archivo y el `COMMIT` falla justo después, el archivo anterior no se puede devolver.
+  Si el `COMMIT` da error se consulta desde otra conexión si quedó registrado: si quedó, es un éxito; si no, se borra el archivo nuevo (sólo si sigue teniendo los mismos bytes); si no se puede saber, el archivo se conserva y
+  se avisa su ruta (conciliación manual: no hay «operación pendiente» persistida). El cupo de carga se mantiene mientras sube el archivo, así que dos subidas lentas demoran a las demás hasta 30 s.
 - Cada acción de la web vuelve a comprobar la sesión y el permiso, también en circuitos ya abiertos.
 - El nombre del archivo de salida no puede salirse de la carpeta de destino; la escritura es atómica; no se pisa nada sin confirmar.
 - El listado de alertas a CSV neutraliza los textos que empiezan con `=`, `+`, `-` o `@` (inyección de fórmulas en el Excel del contador).

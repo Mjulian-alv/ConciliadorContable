@@ -101,7 +101,8 @@ else
     };
     protected override async Task OnInitializedAsync()
     {
-        if(C.Sesion==null){try{ultima=await Task.Run(HistorialStorage.Ultima);}catch(Exception){}}
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - La última generación es un dato del historial: se lee solo si el permiso sigue vigente (revisión 2 de Codex, hallazgo 6).
+        if(C.Sesion==null){try{await Access.Require("AsientosGenerar");ultima=await Task.Run(HistorialStorage.Ultima);}catch(Exception){ultima=null;}}
     }
     async Task Elegir(InputFileChangeEventArgs e)
     {
@@ -114,9 +115,11 @@ else
             var previos=AsientosEstudio.Core.ArchivoSubido.ValidarPrevio(f.Name,f.Size,C.Config.TamanoMaximoBytes);
             if(previos.Count>0){C.ProblemasCarga=previos;C.Sesion=null;return;}
             leyendo=true;StateHasChanged();
-            byte[] bytes;
-            using(var ms=new MemoryStream()){await using var origen=f.OpenReadStream(C.Config.TamanoMaximoBytes);await origen.CopyToAsync(ms);bytes=ms.ToArray();}
-            var r=await Task.Run(()=>SesionAsientos.Cargar(f.Name,bytes,C.Config));
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - El cupo de carga se pide antes de copiar el archivo a memoria (revisión 2 de Codex, hallazgo 4): quien espera no retiene su archivo.
+            var r=await SesionAsientos.CargarConCupoAsync(f.Name,async()=>
+            {
+                using var ms=new MemoryStream();await using var origen=f.OpenReadStream(C.Config.TamanoMaximoBytes);await origen.CopyToAsync(ms);return ms.ToArray();
+            },C.Config);
             C.ProblemasCarga=r.Problemas;C.Sesion=r.Sesion;C.Paso=AsientosCircuito.PasoCarga;
         }
         catch(UnauthorizedAccessException ex){C.ProblemasCarga=new[]{new ProblemaArchivo("sesión",ex.Message,"Volvé a ingresar.")};C.Sesion=null;}
