@@ -77,6 +77,7 @@ Las pantallas siguen las maquetas. Lo que difiere, y por qué:
 | `04-resumen-generado`, `05-historial` | Sin «Abrir carpeta» ni «Descargar» desde el historial: la web corre en el servidor y no abre carpetas ni lee archivos del disco a partir de un valor de la base. El TXT está en la carpeta de destino; en el resultado de la generación sí hay «Descargar TXT» |
 | `06-configuracion-error` | Se agrega «Descargar sin guardar en la carpeta» en el resumen cuando la carpeta no sirve (la maqueta dice que «la descarga sigue disponible»). Esa generación queda en el historial como `(solo descarga)` |
 | `05-historial` | La columna Debe / Haber muestra el Haber debajo solo cuando difieren (los centavos informados) |
+| `04-resumen-error` | El aviso A16 y el de «ya existe» se vuelven a comprobar al publicar (revisión 1 de Codex): si apareció otra generación del mismo Excel, o el archivo cambió desde el aviso, se vuelve a pedir la confirmación. Si no se puede consultar A16 no se genera. Mientras se publica no se puede cambiar de paso |
 | Todas | Los números de los ejemplos eran ilustrativos: en la web salen de la planilla real (BANCOS: 32, 37, 37 y 34 asientos por mes; 90 alertas: 4 advertencias y 86 informativas) |
 
 Un usuario sin el permiso de una pantalla vuelve al ingreso, como en el resto de los módulos de la web.

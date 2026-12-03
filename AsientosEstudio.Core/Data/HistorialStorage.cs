@@ -10,12 +10,59 @@ public static class HistorialStorage
 
     public static int Registrar(NuevaGeneracion g)
     {
+        using var cn = AsientosDb.Open();
+        using var tx = cn.BeginTransaction();
+        var id = Insertar(cn, tx, g);
+        tx.Commit();
+        return id;
+    }
+
+    /// <summary>
+    /// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Publica el TXT Y lo audita en una sola operación (revisión 1 de Codex, hallazgos 1 y 2). Bajo un candado de SQL por Excel+parámetros
+    /// (así dos usuarios no pasan A16 a la vez), dentro de una transacción: 1) revisa si ya hay una generación igual y, si la hay y no es la que el usuario confirmó, corta con
+    /// <see cref="GeneracionDuplicadaException"/>; 2) inserta la generación y sus alertas; 3) llama a <paramref name="publicar"/> (escribe el archivo y devuelve su ruta); 4) anota la ruta y
+    /// confirma. Si publicar falla no queda historial; si el commit falla después de publicar se llama a <paramref name="compensar"/> para sacar el archivo recién escrito. Nunca queda un
+    /// TXT publicado sin su registro, ni un registro de un TXT que no se escribió.
+    /// </summary>
+    public static int RegistrarPublicando(NuevaGeneracion g, int? previaConfirmadaId, Func<string> publicar, Action<string>? compensar = null)
+    {
+        using var cn = AsientosDb.Open();
+        using var tx = cn.BeginTransaction();
+        var clave = "asientos:" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(g.HashExcel + "|" + g.Parametros.ToJson())));
+        var p = new DynamicParameters();
+        p.Add("Resource", clave);
+        p.Add("LockMode", "Exclusive");
+        p.Add("LockOwner", "Transaction");
+        p.Add("LockTimeout", 30000);
+        p.Add("Ret", dbType: System.Data.DbType.Int32, direction: System.Data.ParameterDirection.ReturnValue);
+        cn.Execute("sp_getapplock", p, tx, commandType: System.Data.CommandType.StoredProcedure);
+        if (p.Get<int>("Ret") < 0)
+            throw new InvalidOperationException("Otra generación del mismo Excel está en curso y no terminó a tiempo. Probá de nuevo en un momento.");
+
+        var previa = BuscarPrevia(cn, tx, g.HashExcel, g.Parametros);
+        if (previa != null && previa.Id != previaConfirmadaId) throw new GeneracionDuplicadaException(previa);
+
+        var id = Insertar(cn, tx, g with { ArchivoTxt = "(pendiente)" });
+        var ruta = publicar();
+        try
+        {
+            cn.Execute("UPDATE asientos.Generaciones SET ArchivoTxt = @Ruta WHERE Id = @Id", new { Ruta = Cortar(ruta, 400), Id = id }, tx);
+            tx.Commit();
+        }
+        catch
+        {
+            try { compensar?.Invoke(ruta); } catch (Exception) { /* no se pudo sacar el archivo: se informa el error original */ }
+            throw;
+        }
+        return id;
+    }
+
+    private static int Insertar(System.Data.IDbConnection cn, System.Data.IDbTransaction tx, NuevaGeneracion g)
+    {
         var meses = g.Parametros.Meses.Distinct().OrderBy(m => m).ToList();
         if (meses.Count == 0) throw new ArgumentException("La generación necesita al menos un mes.", nameof(g));
         var fecha = g.FechaHora ?? DateTime.Now;
 
-        using var cn = AsientosDb.Open();
-        using var tx = cn.BeginTransaction();
         var id = cn.QuerySingle<int>(@"
             INSERT asientos.Generaciones(FechaHora, Usuario, TipoPlanilla, ArchivoOrigen, HashExcel, MesDesde, MesHasta, Parametros, Asientos, Lineas, TotalDebe, TotalHaber, ArchivoTxt, HashTxt)
             OUTPUT INSERTED.Id
@@ -37,11 +84,11 @@ public static class HistorialStorage
                     Asiento = Cortar(a.AsientoTexto, MaxAsiento), a.Fila, Cuenta = Cortar(a.Cuenta, MaxCuenta),
                     Mensaje = Cortar($"{a.Titulo}: {a.Causa}", MaxMensaje)!, Resolucion = a.Resolucion.ToString(), Detalle = Cortar(a.Detalle, MaxDetalle),
                     ResueltaPor = Cortar(a.ResueltaPor, MaxUsuario),
-                    // Quien acepta lo hace en el momento de generar: la fecha de la decisión es la de la generación.
-                    ResueltaEn = a.ResueltaPor is null ? (DateTime?)null : fecha,
+                    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - La hora de la decisión, no la de la generación (revisión 1 de Codex, hallazgo 7). Si la alerta no trae hora (resuelta por la
+                    // herramienta sin decisión del usuario) y tiene responsable, se usa la de la generación.
+                    ResueltaEn = a.ResueltaEn ?? (a.ResueltaPor is null ? (DateTime?)null : fecha),
                 }).ToList(), tx);
 
-        tx.Commit();
         return id;
     }
 
@@ -91,9 +138,13 @@ public static class HistorialStorage
     public static Generacion? BuscarPrevia(string hashExcel, ParametrosGeneracion parametros)
     {
         using var cn = AsientosDb.Open();
-        return cn.QueryFirstOrDefault<Generacion>("SELECT TOP 1" + Seleccion.Substring("SELECT".Length) + " WHERE g.HashExcel = @Hash AND g.Parametros = @Parametros ORDER BY g.FechaHora DESC, g.Id DESC",
-            new { Hash = hashExcel, Parametros = parametros.ToJson() });
+        return BuscarPrevia(cn, null, hashExcel, parametros);
     }
+
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - La misma búsqueda, pero dentro de la transacción de RegistrarPublicando (revisión 1 de Codex, hallazgo 1).
+    private static Generacion? BuscarPrevia(System.Data.IDbConnection cn, System.Data.IDbTransaction? tx, string hashExcel, ParametrosGeneracion parametros) =>
+        cn.QueryFirstOrDefault<Generacion>("SELECT TOP 1" + Seleccion.Substring("SELECT".Length) + " WHERE g.HashExcel = @Hash AND g.Parametros = @Parametros ORDER BY g.FechaHora DESC, g.Id DESC",
+            new { Hash = hashExcel, Parametros = parametros.ToJson() }, tx);
 
     // ------------------------------------------------------------------ internos
     private const string Seleccion = @"SELECT

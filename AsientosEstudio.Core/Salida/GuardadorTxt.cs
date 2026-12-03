@@ -5,11 +5,35 @@ namespace AsientosEstudio.Core;
 /// <summary>Qué hacer si ya existe un archivo con ese nombre. Lo decide el usuario en la pantalla de resumen; por defecto no se pisa.</summary>
 public enum SiYaExiste { NoGuardar, Pisar, OtroNombre }
 
-public sealed record ResultadoGuardado(bool Ok, string? Ruta, bool YaExistia, string? Error);
+// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - «Cambio»: el archivo de destino no es el que el usuario vio al confirmar el pisado (revisión 1 de Codex, hallazgo 4); hay que volver a pedir confirmación.
+// «VersionVista»: cómo está el archivo de destino en el momento del conflicto o del cambio; es la versión a la que se ata la confirmación de pisar.
+public sealed record ResultadoGuardado(bool Ok, string? Ruta, bool YaExistia, string? Error, bool Cambio = false, VersionDestino? VersionVista = null);
+
+/// <summary>Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - El guardado no se hizo; sirve para abortar la transacción de <c>HistorialStorage.RegistrarPublicando</c> llevando el resultado a quien llama.</summary>
+public sealed class GuardadoFallidoException : Exception
+{
+    public ResultadoGuardado Resultado { get; }
+    public GuardadoFallidoException(ResultadoGuardado resultado) : base(resultado.Error ?? "No se pudo guardar el archivo.") => Resultado = resultado;
+}
+
+/// <summary>
+/// Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Cómo estaba el archivo de destino cuando se mostró el aviso de conflicto (revisión 1 de Codex, hallazgo 4). La confirmación de
+/// «pisar» vale para ESA versión: si otro usuario guarda ahí en el medio, ya no es la que se vio y no se pisa sin volver a preguntar.
+/// </summary>
+public readonly record struct VersionDestino(bool Existe, long Tamano, long UltimaEscrituraTicks);
 
 public static class GuardadorTxt
 {
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Un candado por ruta completa: dentro del proceso, dos guardados al mismo destino se ordenan y el segundo ve lo que dejó el primero.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<string, object> Candados = new(StringComparer.OrdinalIgnoreCase);
+
     public static bool Existe(string carpeta, string nombre) => File.Exists(Path.Combine(carpeta, nombre));
+
+    public static VersionDestino Version(string carpeta, string nombre)
+    {
+        var f = new FileInfo(Path.Combine(carpeta, nombre));
+        return f.Exists ? new VersionDestino(true, f.Length, f.LastWriteTimeUtc.Ticks) : new VersionDestino(false, 0, 0);
+    }
 
     /// <summary>«BANCOS 05-2026.txt» → «BANCOS 05-2026 (2).txt», el primero que esté libre.</summary>
     public static string NombreLibre(string carpeta, string nombre)
@@ -24,16 +48,25 @@ public static class GuardadorTxt
         }
     }
 
-    public static ResultadoGuardado Guardar(string carpeta, string nombre, byte[] bytes, SiYaExiste siYaExiste = SiYaExiste.NoGuardar)
+    public static ResultadoGuardado Guardar(string carpeta, string nombre, byte[] bytes, SiYaExiste siYaExiste = SiYaExiste.NoGuardar, VersionDestino? versionObservada = null)
     {
         if (string.IsNullOrWhiteSpace(nombre) || nombre != Path.GetFileName(nombre) || nombre.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0 || nombre is "." or "..")
             return new(false, null, false, $"El nombre «{nombre}» no es un nombre de archivo válido: no puede llevar carpetas ni caracteres que Windows no admite.");
         if (string.IsNullOrWhiteSpace(carpeta) || !Directory.Exists(carpeta))
             return new(false, null, false, $"La carpeta de destino «{carpeta}» no existe. Creala o corregí la ruta en Configuración.");
 
+        lock (Candados.GetOrAdd(Path.GetFullPath(Path.Combine(carpeta, nombre)), _ => new object()))
+            return GuardarBajoCandado(carpeta, nombre, bytes, siYaExiste, versionObservada);
+    }
+
+    private static ResultadoGuardado GuardarBajoCandado(string carpeta, string nombre, byte[] bytes, SiYaExiste siYaExiste, VersionDestino? versionObservada)
+    {
         var existia = Existe(carpeta, nombre);
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Pisar solo la versión que el usuario vio (revisión 1 de Codex, hallazgo 4). Sin versión observada (llamadas que no pasaron por el aviso) se pisa como antes.
+        if (siYaExiste == SiYaExiste.Pisar && versionObservada is { } vista && Version(carpeta, nombre) != vista)
+            return new(false, Path.Combine(carpeta, nombre), existia, $"El archivo «{nombre}» cambió en la carpeta de destino desde que se mostró el aviso (lo guardó otra persona o proceso). No se pisó: revisá el resumen y confirmá de nuevo.", Cambio: true, VersionVista: Version(carpeta, nombre));
         if (existia && siYaExiste == SiYaExiste.NoGuardar)
-            return new(false, Path.Combine(carpeta, nombre), true, $"Ya existe «{nombre}» en la carpeta de destino y no se pisa sin confirmar. Elegí pisarlo, guardarlo con otro nombre o cancelar.");
+            return new(false, Path.Combine(carpeta, nombre), true, $"Ya existe «{nombre}» en la carpeta de destino y no se pisa sin confirmar. Elegí pisarlo, guardarlo con otro nombre o cancelar.", VersionVista: Version(carpeta, nombre));
 
         var temporal = Path.Combine(carpeta, "." + nombre + "." + Guid.NewGuid().ToString("N") + ".tmp");
         try

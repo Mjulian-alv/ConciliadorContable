@@ -121,6 +121,20 @@ static class SesionTests
             Afirmar.Verdad(!m1.Aceptable && !a11.Aceptable && !advertencia.Aceptable, "propiedad Aceptable");
             Afirmar.Verdad(!s.Aceptar(m1, "x") && !s.Aceptar(a11, "x") && !s.Aceptar(advertencia, "x") && s.Aceptaciones.Count == 0, "no se aceptan");
         });
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Revisión 1 de Codex (hallazgo 7): la alerta aceptada lleva la hora de la decisión.
+        test("Sesión: la alerta aceptada guarda la hora en que se aceptó y no cambia si se vuelve a validar o a aceptar", () =>
+        {
+            var s = Abrir(LibroConBloqueante());
+            var a6 = s.Validacion!.Alertas.Single(a => a.Codigo == "A6" && a.BloqueaGeneracion);
+            var antes = DateTime.Now.AddSeconds(-1);
+            Afirmar.Verdad(s.Aceptar(a6, "M. Julián"), "aceptada");
+            var despues = DateTime.Now.AddSeconds(1);
+            var hora = s.Validacion!.Alertas.Single(a => a.Codigo == "A6").ResueltaEn;
+            Afirmar.Verdad(hora is { } h && h >= antes && h <= despues, "hora de la decisión: " + hora);
+            Thread.Sleep(1100);
+            s.ElegirMeses(s.MesesElegidos); s.Aceptar(a6, "Otra Persona"); // revalida y vuelve a aceptar
+            Afirmar.Igual(hora, s.Validacion!.Alertas.Single(a => a.Codigo == "A6").ResueltaEn, "la hora original se conserva");
+        });
         test("A11 no se acepta ni forzando la decisión: el importe sin valor calculado solo se arregla en el Excel", () =>
         {
             var libro = new LibroLeido

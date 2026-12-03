@@ -10,6 +10,16 @@ public sealed class ResultadoCarga
     public bool Ok => Sesion is not null && Problemas.Count == 0;
 }
 
+/// <summary>Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Tope de cargas de Excel abriéndose a la vez en todo el proceso (ver <see cref="SesionAsientos.Cargar"/>).</summary>
+public static class LimiteDeCargas
+{
+    public const int Simultaneas = 2;
+    public static TimeSpan Espera { get; set; } = TimeSpan.FromSeconds(30);
+    internal static SemaphoreSlim Semaforo { get; } = new(Simultaneas, Simultaneas);
+    /// <summary>Solo para pruebas: cuántos permisos libres quedan.</summary>
+    public static int Libres => Semaforo.CurrentCount;
+}
+
 public sealed class SesionAsientos
 {
     private readonly List<DecisionAceptar> _aceptaciones = new();
@@ -40,7 +50,20 @@ public sealed class SesionAsientos
 
     // ------------------------------------------------------------------ carga
     /// <summary>Valida el archivo, lo lee y detecta el tipo. Si se rechaza, <see cref="ResultadoCarga.Problemas"/> dice por qué y no hay sesión.</summary>
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Cargas simultáneas acotadas (revisión 1 de Codex, hallazgo 5): ClosedXML materializa el libro entero, y el proceso web lo comparten
+    // todos los módulos. Con más de LimiteDeCargas.Simultaneas a la vez las demás esperan; si la espera pasa de unos segundos se avisa que hay que reintentar, en vez de agotar la memoria.
     public static ResultadoCarga Cargar(string nombre, byte[] bytes, ConfiguracionAsientos configuracion)
+    {
+        if (!LimiteDeCargas.Semaforo.Wait(LimiteDeCargas.Espera))
+            return new ResultadoCarga
+            {
+                Problemas = new[] { new ProblemaArchivo($"archivo subido «{Path.GetFileName(nombre)}»", "hay otras cargas de Excel en proceso y el servidor no puede abrir otra todavía.", "Esperá un momento y volvé a cargarlo.") },
+            };
+        try { return CargarSinLimite(nombre, bytes, configuracion); }
+        finally { LimiteDeCargas.Semaforo.Release(); }
+    }
+
+    private static ResultadoCarga CargarSinLimite(string nombre, byte[] bytes, ConfiguracionAsientos configuracion)
     {
         var problemas = ArchivoSubido.Validar(nombre, bytes, configuracion.TamanoMaximoBytes);
         if (problemas.Count > 0) return new ResultadoCarga { Problemas = problemas };
@@ -109,7 +132,12 @@ public sealed class SesionAsientos
     private bool RegistrarAceptacion(Alerta alerta, string usuario)
     {
         if (alerta.Asiento is not { } clave || string.IsNullOrWhiteSpace(usuario)) return false;
-        if (!_aceptaciones.Any(a => a.Codigo == alerta.Codigo && a.Asiento == clave)) _aceptaciones.Add(new DecisionAceptar(alerta.Codigo, clave, usuario.Trim()));
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - La aceptación guarda la hora en que se decidió (revisión 1 de Codex, hallazgo 7), a segundos como el resto de las fechas del historial.
+        if (!_aceptaciones.Any(a => a.Codigo == alerta.Codigo && a.Asiento == clave))
+        {
+            var ahora = DateTime.Now;
+            _aceptaciones.Add(new DecisionAceptar(alerta.Codigo, clave, usuario.Trim(), new DateTime(ahora.Year, ahora.Month, ahora.Day, ahora.Hour, ahora.Minute, ahora.Second)));
+        }
         return true;
     }
 

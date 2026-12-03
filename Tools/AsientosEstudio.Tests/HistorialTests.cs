@@ -202,6 +202,66 @@ static class HistorialTests
             Afirmar.Verdad(HistorialStorage.BuscarPrevia(h, ParametrosGeneracion.Desde(TipoPlanilla.Bancos, new[] { May, Jun }, new OpcionesTxt { Codificacion = CodificacionTxt.Utf8 })) is null, "otra codificación");
             Afirmar.Verdad(HistorialStorage.BuscarPrevia(h, ParametrosGeneracion.Desde(TipoPlanilla.Bancos, new[] { May, Jun }, new OpcionesTxt { FormatoFecha = FormatoFechaTxt.AaaaMmDd })) is null, "otro formato de fecha");
         });
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Pruebas de la revisión 1 de Codex: hora real de la aceptación, publicar+auditar atómico y A16 bajo concurrencia.
+        Con("Historial: la alerta aceptada guarda la hora en que se aceptó, no la de la generación", () =>
+        {
+            var aceptada = Ahora.AddHours(-3);
+            var id = HistorialStorage.Registrar(G(archivo: "hora.xlsx", alertas: new[] { Al("A6", Severidad.Bloqueante, res: ResolucionAlerta.Aceptada, por: "M. Julián") with { ResueltaEn = aceptada }, Al("A1", Severidad.Advertencia) }));
+            var a = HistorialStorage.Alertas(id);
+            Afirmar.Igual(aceptada, a[0].ResueltaEn!.Value); Afirmar.Verdad(a[1].ResueltaEn is null, "la que nadie resolvió sigue sin hora");
+        });
+        Con("Publicar+auditar: publica, anota la ruta real en el historial y devuelve el id", () =>
+        {
+            using (var cn = AsientosDb.Open()) { cn.Execute("DELETE asientos.GeneracionAlertas; DELETE asientos.Generaciones;"); }
+            var llamadas = 0;
+            var id = HistorialStorage.RegistrarPublicando(G(hash: "pub1", alertas: new[] { Al("A1", Severidad.Advertencia) }), null, () => { llamadas++; return @"C:\destino\real (2).txt"; });
+            Afirmar.Igual(1, llamadas, "publicó una vez");
+            var g = HistorialStorage.Obtener(id)!; Afirmar.Igual(@"C:\destino\real (2).txt", g.ArchivoTxt); Afirmar.Igual(1, HistorialStorage.Alertas(id).Count, "alertas");
+        });
+        Con("Publicar+auditar: si publicar falla no queda ni la generación ni las alertas (nada auditado de un archivo que no se escribió)", () =>
+        {
+            using var cn = AsientosDb.Open();
+            cn.Execute("DELETE asientos.GeneracionAlertas; DELETE asientos.Generaciones;");
+            var lanzo = false;
+            try { HistorialStorage.RegistrarPublicando(G(hash: "pub2", alertas: new[] { Al("A1", Severidad.Advertencia) }), null, () => throw new IOException("disco lleno")); }
+            catch (IOException) { lanzo = true; }
+            Afirmar.Verdad(lanzo, "propaga el error"); Afirmar.Igual(0, Cuenta(cn, "Generaciones"), "generaciones"); Afirmar.Igual(0, Cuenta(cn, "GeneracionAlertas"), "alertas");
+            Afirmar.Verdad(HistorialStorage.BuscarPrevia("pub2".PadRight(64, '0'), P()) is null, "A16 no la ve");
+        });
+        Con("Publicar+auditar: si ya hay una generación igual y no es la confirmada, corta SIN publicar; con la confirmación de esa misma generación, sigue", () =>
+        {
+            using (var cn = AsientosDb.Open()) { cn.Execute("DELETE asientos.GeneracionAlertas; DELETE asientos.Generaciones;"); }
+            var primera = HistorialStorage.RegistrarPublicando(G(hash: "dup"), null, () => "uno.txt");
+            var publico = false;
+            GeneracionDuplicadaException? dup = null;
+            try { HistorialStorage.RegistrarPublicando(G(hash: "dup", usuario: "Otro"), null, () => { publico = true; return "dos.txt"; }); } catch (GeneracionDuplicadaException ex) { dup = ex; }
+            Afirmar.Verdad(dup is not null && dup.Previa.Id == primera && !publico, "cortó sin publicar y dice cuál es la previa");
+            // Una confirmación de OTRA generación (que ya no es la más reciente) tampoco alcanza.
+            try { HistorialStorage.RegistrarPublicando(G(hash: "dup", usuario: "Otro"), primera + 999, () => { publico = true; return "dos.txt"; }); dup = null; } catch (GeneracionDuplicadaException ex) { dup = ex; }
+            Afirmar.Verdad(dup is not null && !publico, "la confirmación debe ser de la generación que hay");
+            var segunda = HistorialStorage.RegistrarPublicando(G(hash: "dup", usuario: "Otro"), primera, () => { publico = true; return "dos.txt"; });
+            Afirmar.Verdad(publico && segunda != primera, "con la confirmación de la previa sí genera");
+            // Ahora la previa es la segunda: confirmar la primera ya no vale.
+            var lanzo = false;
+            try { HistorialStorage.RegistrarPublicando(G(hash: "dup", usuario: "Tercero"), primera, () => "tres.txt"); } catch (GeneracionDuplicadaException) { lanzo = true; }
+            Afirmar.Verdad(lanzo, "se pidió confirmar de nuevo contra la generación nueva");
+        });
+        Con("Publicar+auditar: dos usuarios a la vez con el mismo Excel — solo uno publica, el otro recibe el aviso de duplicado", () =>
+        {
+            using (var cn = AsientosDb.Open()) { cn.Execute("DELETE asientos.GeneracionAlertas; DELETE asientos.Generaciones;"); }
+            var publicados = 0; var duplicados = 0; var otros = 0;
+            using var salida = new ManualResetEventSlim();
+            var tareas = Enumerable.Range(0, 4).Select(i => Task.Run(() =>
+            {
+                salida.Wait();
+                try { HistorialStorage.RegistrarPublicando(G(hash: "carrera", usuario: "U" + i), null, () => { Thread.Sleep(150); Interlocked.Increment(ref publicados); return $"c{i}.txt"; }); }
+                catch (GeneracionDuplicadaException) { Interlocked.Increment(ref duplicados); }
+                catch (Exception) { Interlocked.Increment(ref otros); }
+            })).ToArray();
+            salida.Set(); Task.WaitAll(tareas);
+            Afirmar.Igual(1, publicados, "publicaron"); Afirmar.Igual(3, duplicados, "avisados de duplicado"); Afirmar.Igual(0, otros, "otros errores");
+            Afirmar.Igual(1, HistorialStorage.Listar().Count, "generaciones registradas");
+        });
         Con("Historial: «Ultima» devuelve null en una base sin generaciones", () =>
         {
             using (var cn = AsientosDb.Open()) { cn.Execute("DELETE asientos.GeneracionAlertas; DELETE asientos.Generaciones;"); }

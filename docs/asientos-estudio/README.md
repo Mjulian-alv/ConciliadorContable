@@ -121,7 +121,13 @@ Con los Excel reales, el TXT de DEVENGAMIENTOS sale **idéntico byte por byte** 
 
 ## Seguridad y auditoría
 
-- El archivo se valida antes de abrirlo (extensión, tamaño declarado, macros, contraseña, «zip bomb») y nunca se ejecuta nada de él.
+- El archivo se valida antes de abrirlo (extensión, tamaño declarado, macros, contraseña, «zip bomb») y nunca se ejecuta nada de él. El tope descomprimido es de 150 MB, medido sobre los bytes que
+  realmente salen y no sobre lo que declara el ZIP, y sólo se abren 2 libros a la vez en todo el servidor.
+- **Publicar y auditar son una sola operación** (revisión 1 de Codex): bajo un candado de SQL por Excel + parámetros se vuelve a comprobar A16, se registra la generación, se escribe el TXT y se confirma.
+  Si algo falla no queda ni historial ni archivo; nunca hay un TXT publicado sin su registro. «Pisar» sólo vale para la versión del archivo que el usuario vio al avisarle el conflicto.
+- **Límites conocidos:** no hay tope de complejidad (cantidad de celdas) del libro ni medición real de memoria: un libro dentro de los 150 MB descomprimidos todavía se materializa entero en el servidor.
+  La exclusión de «pisar» es dentro del proceso; otro proceso o el Explorador pueden escribir en la carpeta entre la comprobación y el reemplazo (se acota a milisegundos, no se elimina).
+  Si se pisó un archivo y el `COMMIT` falla justo después, el archivo anterior no se puede devolver.
 - Cada acción de la web vuelve a comprobar la sesión y el permiso, también en circuitos ya abiertos.
 - El nombre del archivo de salida no puede salirse de la carpeta de destino; la escritura es atómica; no se pisa nada sin confirmar.
 - El listado de alertas a CSV neutraliza los textos que empiezan con `=`, `+`, `-` o `@` (inyección de fórmulas en el Excel del contador).

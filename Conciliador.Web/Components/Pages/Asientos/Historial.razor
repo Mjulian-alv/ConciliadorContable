@@ -73,8 +73,16 @@ else
     string? error;
     bool hayFiltro=>tipo!=null||sinCuenta||aceptadas||!string.IsNullOrWhiteSpace(texto);
     protected override async Task OnInitializedAsync()=>await Cargar();
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - El permiso se vuelve a comprobar en CADA lectura, con el estado vigente del usuario y no con el del circuito abierto (revisión 1 de Codex,
+    // hallazgo 6): a quien le sacaron «AsientosGenerar» no le sigue llegando historial. Si se deniega se vacían los resultados que ya estaban en pantalla.
+    async Task<bool> Permitido()
+    {
+        try{await Access.Require("AsientosGenerar");return true;}
+        catch(UnauthorizedAccessException ex){lista=new();alertas=null;abierta=0;error=ex.Message;return false;}
+    }
     async Task Cargar()
     {
+        if(!await Permitido())return;
         try
         {
             var f=new FiltroHistorial{Tipo=tipo,SoloConAlertasAceptadas=aceptadas,SoloConLineasSinCuenta=sinCuenta,Texto=texto};
@@ -90,6 +98,7 @@ else
     async Task Alternar(Generacion g)
     {
         if(abierta==g.Id){abierta=0;return;}
+        if(!await Permitido())return;
         abierta=g.Id;alertas=null;
         try{alertas=await Task.Run(()=>HistorialStorage.Alertas(g.Id));}
         catch(Exception){alertas=new();error="No se pudieron leer las alertas de esa generación.";}

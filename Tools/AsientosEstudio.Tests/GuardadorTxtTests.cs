@@ -53,6 +53,45 @@ static class GuardadorTxtTests
             var r = GuardadorTxt.Guardar(c, "a.txt", B("x"));
             Afirmar.Verdad(!r.Ok && r.Error!.Contains("no existe") && r.Error.Contains("Configuración"), r.Error ?? ""); Afirmar.Verdad(!Directory.Exists(c), "no se creó");
         });
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Pruebas de la revisión 1 de Codex (hallazgo 4): pisar vale solo para la versión que el usuario vio.
+        test("Guardar: el conflicto informa la versión del archivo existente y pisar con esa versión funciona", () => ConCarpeta(c =>
+        {
+            File.WriteAllBytes(Path.Combine(c, "a.txt"), B("original"));
+            var conflicto = GuardadorTxt.Guardar(c, "a.txt", B("nuevo"));
+            Afirmar.Verdad(conflicto.VersionVista is { Existe: true, Tamano: 8 }, "versión vista");
+            var r = GuardadorTxt.Guardar(c, "a.txt", B("nuevo"), SiYaExiste.Pisar, conflicto.VersionVista);
+            Afirmar.Verdad(r.Ok && !r.Cambio, r.Error ?? ""); Afirmar.Igual("nuevo", File.ReadAllText(Path.Combine(c, "a.txt")));
+        }));
+        test("Guardar: si otro cambió el archivo después del aviso NO se pisa, se avisa que cambió y su versión nueva queda intacta", () => ConCarpeta(c =>
+        {
+            var ruta = Path.Combine(c, "a.txt");
+            File.WriteAllBytes(ruta, B("original"));
+            var vista = GuardadorTxt.Guardar(c, "a.txt", B("x")).VersionVista;
+            File.WriteAllBytes(ruta, B("lo que guardó otra persona")); // otro usuario guarda en el medio
+            var r = GuardadorTxt.Guardar(c, "a.txt", B("nuevo"), SiYaExiste.Pisar, vista);
+            Afirmar.Verdad(!r.Ok && r.Cambio && r.YaExistia && r.Error!.Contains("cambió"), r.Error ?? ""); Afirmar.Igual("lo que guardó otra persona", File.ReadAllText(ruta));
+            Afirmar.Verdad(r.VersionVista is { } nueva && nueva != vista, "informa la versión nueva, para volver a confirmar");
+            var otra = GuardadorTxt.Guardar(c, "a.txt", B("nuevo"), SiYaExiste.Pisar, r.VersionVista); // con la versión nueva ya confirmada, sí
+            Afirmar.Verdad(otra.Ok, otra.Error ?? ""); Afirmar.Igual("nuevo", File.ReadAllText(ruta));
+            Afirmar.Igual(1, Directory.GetFileSystemEntries(c).Length, "sin temporales");
+        }));
+        test("Guardar: si el archivo desapareció después del aviso tampoco se pisa a ciegas (la versión cambió)", () => ConCarpeta(c =>
+        {
+            File.WriteAllBytes(Path.Combine(c, "a.txt"), B("original"));
+            var vista = GuardadorTxt.Guardar(c, "a.txt", B("x")).VersionVista;
+            File.Delete(Path.Combine(c, "a.txt"));
+            var r = GuardadorTxt.Guardar(c, "a.txt", B("nuevo"), SiYaExiste.Pisar, vista);
+            Afirmar.Verdad(!r.Ok && r.Cambio, r.Error ?? ""); Afirmar.Verdad(!File.Exists(Path.Combine(c, "a.txt")), "no escribió");
+        }));
+        test("Guardar: varios guardados a la vez con «otro nombre» sobre el mismo destino no se pisan entre sí ni se pierden", () => ConCarpeta(c =>
+        {
+            File.WriteAllBytes(Path.Combine(c, "a.txt"), B("original"));
+            var rutas = new System.Collections.Concurrent.ConcurrentBag<string>();
+            Parallel.For(0, 10, i => { var r = GuardadorTxt.Guardar(c, "a.txt", B("contenido " + i), SiYaExiste.OtroNombre); if (r.Ok) rutas.Add(r.Ruta!); });
+            Afirmar.Igual(10, rutas.Distinct().Count(), "cada uno quedó en su propio archivo");
+            Afirmar.Igual("original", File.ReadAllText(Path.Combine(c, "a.txt"))); Afirmar.Igual(11, Directory.GetFileSystemEntries(c).Length, "original + 10 y ningún temporal");
+            Afirmar.Igual(10, rutas.Select(File.ReadAllText).Distinct().Count(), "los 10 contenidos distintos están");
+        }));
         test("Guardar: un nombre con carpetas, con «..» o con caracteres inválidos se rechaza y no escribe fuera de la carpeta", () => ConCarpeta(c =>
         {
             foreach (var n in new[] { @"..\fuera.txt", "../fuera.txt", @"sub\a.txt", @"C:\a.txt", "..", ".", "", "  ", "a|b.txt", "a?.txt" })

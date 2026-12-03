@@ -170,6 +170,18 @@ static class SalidaTests
             Afirmar.Verdad(ok.Ok && ok.Bytes is not null, "aceptada: genera"); Afirmar.Igual(0.5m, ok.Plan.Diferencia);
             Afirmar.Verdad(ok.Validaciones.First(v => v.Nombre.StartsWith("Total Debe")).Ok, "la diferencia está explicada por la alerta A6");
         });
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Regresión pedida por Codex en la revisión 1: aun aceptando un descuadre, cada importe del TXT es el del origen redondeado half-up
+        // por línea. La herramienta informa los centavos y nunca los compensa.
+        test("TXT sin ajuste de centavos: aceptando un descuadre cada importe sale con el redondeo half-up de su origen, línea por línea", () =>
+        {
+            // Debe 100,005 → 100,01 · Debe 0,004 → 0,00 · Haber 100,014 → 100,01 · Haber 0,005 → 0,01 (half-up, no «al par»): el asiento queda descuadrado y se acepta tal cual.
+            var l = Libro(A("H", 2, May, "C", L(4, "1.1", "X", d: 100.005m), L(5, "1.2", "Y", d: 0.004m), L(6, "2.1", "Z", h: 100.014m), L(7, "2.2", "W", h: 0.005m), L(8, "2.3", "V", h: 3m)));
+            var r = Gen(l, v: new OpcionesValidacion { Aceptaciones = new[] { new DecisionAceptar("A6", new ClaveAsiento("H", 2), "M. Julián") } });
+            Afirmar.Verdad(r.Ok && r.Texto is not null, "genera");
+            var importes = Filas(r).Where(f => f.Length > 0).Select(f => f.Split('\t')).Select(c => (c[3], c[4])).ToArray();
+            Afirmar.Igual("100,01|0,00;0,00|0,00;0,00|100,01;0,00|0,01;0,00|3,00", string.Join(";", importes.Select(i => i.Item1 + "|" + i.Item2)));
+            Afirmar.Igual(100.01m + 0.00m, r.Plan.TotalDebe); Afirmar.Igual(100.01m + 0.01m + 3m, r.Plan.TotalHaber); // los totales son la suma de lo escrito: sin compensar
+        });
         test("Asiento sin mes (M1): bloquea y no se puede aceptar, porque sin mes no hay fecha", () =>
         {
             var l = Libro(A("H", 2, null, "C", L(4, "1.1", "X", d: 5m), L(5, "1.2", "Y", h: 5m)));

@@ -39,6 +39,13 @@ public sealed record NuevaGeneracion(
     int Asientos, int Lineas, decimal TotalDebe, decimal TotalHaber,
     string ArchivoTxt, string HashTxt, IReadOnlyList<Alerta> Alertas, DateTime? FechaHora = null);
 
+/// <summary>Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6 - Ya hay una generación con el mismo Excel y los mismos parámetros que el usuario no confirmó (A16, revisión 1 de Codex, hallazgo 1).</summary>
+public sealed class GeneracionDuplicadaException : Exception
+{
+    public Generacion Previa { get; }
+    public GeneracionDuplicadaException(Generacion previa) : base("Este Excel ya se generó con los mismos parámetros.") => Previa = previa;
+}
+
 /// <summary>Una fila del historial, con los conteos de alertas que muestra la lista.</summary>
 public sealed class Generacion
 {

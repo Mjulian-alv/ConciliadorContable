@@ -23,6 +23,10 @@ public sealed class AsientosCircuito
     public ConfiguracionAsientos Config { get; set; } = new();
     public ResultadoGeneracion? Resultado { get; set; }
 
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Hay una generación publicándose (revisión 1 de Codex, hallazgo 3). Vive en el circuito y no en el componente: si el usuario sale de la
+    // pantalla o vuelve a un paso anterior mientras se guarda, el componente se destruye pero la operación sigue, y no se puede cambiar la selección ni empezar otra hasta que termine.
+    public bool Generando { get; set; }
+
     /// <summary>El paso más lejano al que se puede ir con lo que hay: sin archivo, solo la carga; con un bloqueante sin resolver no se pasa de las alertas.</summary>
     public int PasoMaximo
     {

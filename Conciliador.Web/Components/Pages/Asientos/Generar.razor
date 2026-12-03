@@ -10,7 +10,8 @@
 {
     var paso=i;
     var clase=paso==C.Paso?"current":paso<C.Paso?"done":"";
-    var puede=paso!=C.Paso&&paso<=C.PasoMaximo&&C.Resultado==null;
+    @* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Mientras se publica el TXT no se puede cambiar de paso (revisión 1 de Codex, hallazgo 3). *@
+    var puede=paso!=C.Paso&&paso<=C.PasoMaximo&&C.Resultado==null&&!C.Generando;
     if(puede){<span class="@clase" role="listitem" style="cursor:pointer" @onclick="() => IrA(paso)">@Nombres[i]</span>}
     else{<span class="@clase" role="listitem">@Nombres[i]</span>}
 }
@@ -29,6 +30,7 @@
         // Los parámetros del TXT (y el tamaño máximo del Excel) salen de la configuración guardada; si la base no responde se sigue con los valores de fábrica y se avisa en el resumen.
         try{C.Config=await Task.Run(ConfiguracionStorage.Obtener);}catch(Exception){}
     }
-    void IrA(int paso){C.Paso=paso;}
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 6,7 - Idem: el clic ya no se ofrece, y acá se vuelve a comprobar por si llegó igual (revisión 1 de Codex, hallazgo 3).
+    void IrA(int paso){if(C.Generando)return;C.Paso=paso;}
     Task Refrescar(){StateHasChanged();return Task.CompletedTask;}
 }

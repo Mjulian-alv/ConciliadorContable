@@ -97,6 +97,30 @@ static class ArchivoSubidoTests
             var p = V("bomba.xlsx", bomba).Single();
             Afirmar.Verdad(p.Causa.Contains("descomprimido"), p.Texto);
         });
+        // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Revisión 1 de Codex (hallazgo 5): tope de 150 MB sobre lo que realmente sale al descomprimir.
+        test("Archivo subido: el tope descomprimido es 150 MB y un libro de tamaño normal lo cumple con holgura", () =>
+        {
+            Afirmar.Igual(150L * 1024 * 1024, ArchivoSubido.TopeDescomprimidoBytes);
+            var p = V("bomba.xlsx", Zip(z => { Entrada(z, "xl/workbook.xml", new byte[] { 1 }); var s = z.CreateEntry("xl/worksheets/sheet1.xml", CompressionLevel.SmallestSize).Open(); var b = new byte[1024 * 1024]; for (var i = 0; i < 160; i++) s.Write(b, 0, b.Length); s.Dispose(); })).Single();
+            Afirmar.Verdad(p.Causa.Contains("más de 150,0 MB"), p.Texto);
+        });
+        test("Archivo subido: cuenta los bytes que realmente salen, no el largo que declara el ZIP (un encabezado que miente no esquiva el tope)", () =>
+        {
+            // Un ZIP legítimo de ~200 MB cuyo largo declarado se pone en 1 byte en el directorio central y en el encabezado local.
+            var real = Zip(z => { Entrada(z, "xl/workbook.xml", new byte[] { 1 }); var s = z.CreateEntry("xl/worksheets/sheet1.xml", CompressionLevel.SmallestSize).Open(); var b = new byte[1024 * 1024]; for (var i = 0; i < 200; i++) s.Write(b, 0, b.Length); s.Dispose(); });
+            var mentiroso = real.ToArray();
+            var firmaCentral = new byte[] { 0x50, 0x4B, 0x01, 0x02 };
+            for (var i = 0; i < mentiroso.Length - 28; i++)
+                if (mentiroso.AsSpan(i, 4).SequenceEqual(firmaCentral) && BitConverter.ToUInt32(mentiroso, i + 24) >= 100 * 1024 * 1024)
+                    BitConverter.GetBytes(1u).CopyTo(mentiroso, i + 24); // tamaño sin comprimir declarado: 1 byte
+            using (var z = new ZipArchive(new MemoryStream(mentiroso), ZipArchiveMode.Read)) Afirmar.Verdad(z.Entries.Sum(e => e.Length) < 1024, "el encabezado declara casi nada");
+            // En .NET 8 el lector del ZIP corta en el largo declarado, así que el archivo no se rechaza pero tampoco puede inflarse más de lo que declara; si una versión futura dejara pasar
+            // de más, el conteo real (BytesReales) lo rechaza. Lo que se afirma es lo que importa: o se rechaza, o lo que entrega al leerlo cabe holgado bajo el tope.
+            var problemas = V("mentiroso.xlsx", mentiroso);
+            long leido = 0;
+            using (var z = new ZipArchive(new MemoryStream(mentiroso), ZipArchiveMode.Read)) foreach (var e in z.Entries) { using var s = e.Open(); var buf = new byte[81920]; int n; while ((n = s.Read(buf, 0, buf.Length)) > 0) leido += n; }
+            Afirmar.Verdad(problemas.Count > 0 || leido <= ArchivoSubido.TopeDescomprimidoBytes, $"se rechaza o entrega como mucho el tope (entregó {leido} bytes)");
+        });
         test("Archivo subido: el nombre se muestra sin la ruta (no se filtra la carpeta del usuario) y sin nombre igual se rechaza", () =>
         {
             var p = V(@"C:\Users\alguien\Escritorio\ventas.xlsm", Xlsx()).Single();

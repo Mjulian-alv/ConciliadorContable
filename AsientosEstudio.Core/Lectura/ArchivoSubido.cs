@@ -15,7 +15,8 @@ public static class ArchivoSubido
     /// Un .xlsx son bytes ZIP que se descomprimen al abrirlos: sin un tope sobre lo descomprimido, un archivo chico podría llenar la memoria («zip bomb»).
     /// Un libro de asientos de 20 MB descomprime a mucho menos que esto.
     /// </summary>
-    public const long TopeDescomprimidoBytes = 400L * 1024 * 1024;
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Baja de 400 a 150 MB y se mide sobre los bytes reales (revisión 1 de Codex, hallazgo 5): ClosedXML materializa el libro entero en memoria.
+    public const long TopeDescomprimidoBytes = 150L * 1024 * 1024;
 
     private static readonly byte[] FirmaZip = { 0x50, 0x4B, 0x03, 0x04 };
     private static readonly byte[] FirmaOle = { 0xD0, 0xCF, 0x11, 0xE0 };
@@ -91,9 +92,12 @@ public static class ArchivoSubido
                     "En Excel, Archivo → Guardar como → Libro de Excel (.xlsx): al guardar sin macros se eliminan."));
             if (!zip.Entries.Any(e => e.FullName.Equals("xl/workbook.xml", StringComparison.OrdinalIgnoreCase)))
                 p.Add(new(donde, "es un archivo ZIP pero no tiene un libro de Excel adentro.", "Cargá el .xlsx con las planillas de asientos."));
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Se cuentan los bytes que REALMENTE salen al descomprimir, no los declarados en el ZIP (revisión 1 de Codex, hallazgo 5): un
+            // encabezado puede mentir sobre el largo. Se corta apenas se pasa el tope, así que una bomba no se llega a descomprimir entera.
             var descomprimido = zip.Entries.Sum(e => e.Length);
+            if (descomprimido <= TopeDescomprimidoBytes) descomprimido = Math.Max(descomprimido, BytesReales(zip));
             if (descomprimido > TopeDescomprimidoBytes)
-                p.Add(new(donde, $"descomprimido ocupa {Mb(descomprimido)}, mucho más de lo razonable para un libro de asientos.", "Revisá el archivo: puede estar dañado."));
+                p.Add(new(donde, $"descomprimido ocupa más de {Mb(TopeDescomprimidoBytes)}, mucho más de lo razonable para un libro de asientos.", "Revisá el archivo: puede estar dañado."));
         }
         catch (InvalidDataException)
         {
@@ -101,6 +105,24 @@ public static class ArchivoSubido
         }
         finally { try { contenido.Position = 0; } catch (NotSupportedException) { } }
         return p;
+    }
+
+    // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8 - Suma lo que cada entrada entrega de verdad al leerla, cortando al pasar el tope (revisión 1 de Codex, hallazgo 5).
+    private static long BytesReales(ZipArchive zip)
+    {
+        long total = 0;
+        var buffer = new byte[81920];
+        foreach (var e in zip.Entries)
+        {
+            using var s = e.Open();
+            int n;
+            while ((n = s.Read(buffer, 0, buffer.Length)) > 0)
+            {
+                total += n;
+                if (total > TopeDescomprimidoBytes) return total;
+            }
+        }
+        return total;
     }
 
     public static IReadOnlyList<ProblemaArchivo> Validar(string? nombre, byte[] bytes, long tamanoMaximoBytes)
