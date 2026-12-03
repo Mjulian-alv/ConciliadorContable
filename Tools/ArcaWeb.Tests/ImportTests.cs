@@ -201,7 +201,7 @@ static class ImportTests
             Check(reloj.Elapsed<TimeSpan.FromSeconds(20));
         });
         test("Listado SAP real del proveedor (si está disponible)", () => {
-            var path=@"D:\DESARROLLOS CONTABLE\CONCILIACION FICHA PROVEEDORES\Lista part.indiv.deudores.htm";
+            var path=@"C:\DESARROLLOS CONTABLE\CONCILIACION FICHA PROVEEDORES\Lista part.indiv.deudores.htm";
             if(!File.Exists(path)) return;
             var doc=new UploadedDocument("Lista part.indiv.deudores.htm",File.ReadAllBytes(path)); var f=new FileFormat(); SapListReader.Apply(doc,f);
             var p=ProviderImporter.Preview(doc,new ProviderConfiguration{Cuit="30123456781",Format=f,Types=new(){["DI A"]="001",["DG A"]="003",["DZ"]="EXCLUIR"}});

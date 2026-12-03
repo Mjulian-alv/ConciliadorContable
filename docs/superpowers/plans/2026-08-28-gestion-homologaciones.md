@@ -1750,7 +1750,7 @@ concepto que ya no existe en los datos.
 En `~/.claude/TAREAS.md`, agregar la fila a la tabla y actualizar el comentario final:
 
 ```markdown
-| 00003 | 28/08/2026 | ConciliadorContable | 4 | La pantalla de gestión de homologaciones pasa de consulta a gestión: la baja calcula el impacto real sobre los movimientos ya homologados y decide entre dejarlos pendientes o reasignarlos; alta y edición de reglas; agrupación y filtro por perfil. Detalle en `D:\Sistemas\ConciliadorContable\docs\Historial.md`. |
+| 00003 | 28/08/2026 | ConciliadorContable | 4 | La pantalla de gestión de homologaciones pasa de consulta a gestión: la baja calcula el impacto real sobre los movimientos ya homologados y decide entre dejarlos pendientes o reasignarlos; alta y edición de reglas; agrupación y filtro por perfil. Detalle en `C:\Sistemas\ConciliadorContable\docs\Historial.md`. |
 ```
 
 Y reemplazar `<!-- Próxima tarea: 00003 -->` por `<!-- Próxima tarea: 00004 -->`.

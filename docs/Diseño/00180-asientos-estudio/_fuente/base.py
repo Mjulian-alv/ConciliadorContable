@@ -173,7 +173,7 @@ def escribir(nombre, html_texto, w=1440, h=900):
     with open(ruta, "w", encoding="utf-8") as f:
         f.write(html_texto.replace("</body>", medidor + "</body>"))
     uri = "file:///" + ruta.replace("\\", "/")
-    base = [EDGE, "--headless=new", "--user-data-dir=D:/Temp/chrome-asientos-00180", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1"]
+    base = [EDGE, "--headless=new", "--user-data-dir=C:/Temp/chrome-asientos-00180", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1"]
     # Pasada 1: mide el alto real de la página con una ventana chica. Pasada 2: captura con ese alto.
     r = subprocess.run(base + [f"--window-size={w},{h}", "--virtual-time-budget=3000", "--dump-dom", uri],
                        capture_output=True, timeout=90)

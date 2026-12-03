@@ -128,7 +128,7 @@ c3 = """
 s.append(("03-elegir-cuenta", pagina("03-elegir-cuenta", "Agregar mayor de PRESEA", c3, 520)))
 
 # ── 04 Conciliación PyR ────────────────────────────────────────────────────
-CARPETA = r"D:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN\arca"
+CARPETA = r"C:\DESARROLLOS CONTABLE\CONCILIADOR\PERCEP Y RETEN\arca"
 COLS_A = ["Impuesto", "Operación", "Fecha", "CUIT", "Denominación", "Tipo", "Letra", "Número", "Importe", "Archivo"]
 COLS_P = ["Cuenta", "Fecha", "Asiento", "Tipo", "Número", "Proveedor", "Anul.", "Importe", "Concepto original"]
 

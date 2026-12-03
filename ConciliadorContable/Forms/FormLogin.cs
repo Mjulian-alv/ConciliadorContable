@@ -11,6 +11,8 @@ namespace ConciliadorContable.Forms
         public FormLogin()
         {
             InitializeComponent();
+            // Fecha: 03/12/2026 - TAREA: 00252 - Linea: 1 - El texto fijo «v1.0» del diseñador pasa a ser la versión real (Directory.Build.props).
+            lblVersion.Text = $"v{Conciliador.Comun.VersionSistema.Codigo} · © 2026 Conciliador Contable";
             txtPassword.KeyDown += (s, e) => { if (e.KeyCode == Keys.Enter) BtnIngresar_Click(s, e); };
             txtUsuario.KeyDown  += (s, e) => { if (e.KeyCode == Keys.Enter) txtPassword.Focus(); };
         }

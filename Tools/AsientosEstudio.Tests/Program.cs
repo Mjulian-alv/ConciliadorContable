@@ -27,6 +27,7 @@ ConfiguracionTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8
 ArchivoSubidoTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 8
 HistorialTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7, 8
 SesionTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4, 5, 6
+VersionTests.Run(Test); // Fecha: 03/12/2026 - TAREA: 00252 - Linea: 1
 MuestrasTests.Run(Test);
 Console.WriteLine($"{passed} pruebas correctas, {failed} con error, {skipped} saltadas.");
 return failed == 0 ? 0 : 1;

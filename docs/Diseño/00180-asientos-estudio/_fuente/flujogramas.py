@@ -27,7 +27,7 @@ def uri(ruta):
 
 
 def correr(args, salida=None, tiempo=120):
-    return subprocess.run([EDGE, "--headless=new", "--user-data-dir=D:/Temp/chrome-asientos-00180", "--disable-gpu", "--hide-scrollbars"] + args, capture_output=True, timeout=tiempo)
+    return subprocess.run([EDGE, "--headless=new", "--user-data-dir=C:/Temp/chrome-asientos-00180", "--disable-gpu", "--hide-scrollbars"] + args, capture_output=True, timeout=tiempo)
 
 
 def exportar(nombre):
