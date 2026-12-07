@@ -24,6 +24,8 @@ static class UsuariosAdminTests
         $"INSERT INTO Usuarios(Username,PasswordHash,Nombre,Activo,Rol,PermisosJson,Correo,OidMicrosoft) VALUES('{usuario}','{hash}','{nombre}',{activo},'{rol}','{permisos}',{(correo == null ? "NULL" : $"'{correo}'")},{(oid == null ? "NULL" : $"'{oid}'")})";
 
     static T Una<T>(string db, string sql) { using var c = new SqliteConnection("Data Source=" + db); c.Open(); using var cmd = c.CreateCommand(); cmd.CommandText = sql; return (T)Convert.ChangeType(cmd.ExecuteScalar()!, typeof(T)); }
+    /// <summary>La huella que la pantalla manda al guardar: la de la fila tal como está ahora.</summary>
+    static string Version(string db, string usuario) => new AdministracionUsuarios(db).Listar().GetAwaiter().GetResult().Single(u => u.Username == usuario).Version;
     static void Limpiar(string db) { SqliteConnection.ClearAllPools(); if (File.Exists(db)) File.Delete(db); }
     static string Motivo(Func<Task> accion)
     {
@@ -59,7 +61,7 @@ static class UsuariosAdminTests
             {
                 var admin = new AdministracionUsuarios(db);
                 var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='ana'");
-                admin.Guardar("admin", id, "Ana López", "Admin", false, new[] { "ArcaPyR", "AgrProcesador" }).GetAwaiter().GetResult();
+                admin.Guardar("admin", id, Version(db, "ana"), "Ana López", "Admin", false, new[] { "ArcaPyR", "AgrProcesador" }).GetAwaiter().GetResult();
                 if (Una<string>(db, "SELECT Rol FROM Usuarios WHERE Username='ana'") != "Admin") throw new Exception("No guardó el rol");
                 if (Una<long>(db, "SELECT Activo FROM Usuarios WHERE Username='ana'") != 0) throw new Exception("No guardó el estado");
                 foreach (var accion in new[] { "Nombre", "Rol", "Activo", "Permisos" })
@@ -76,7 +78,7 @@ static class UsuariosAdminTests
             try
             {
                 var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='ana'");
-                new AdministracionUsuarios(db).Guardar("admin", id, "Ana", "Usuario", true, new[] { "ArcaPyR", "Inventado", Permisos.SoloAdmin }).GetAwaiter().GetResult();
+                new AdministracionUsuarios(db).Guardar("admin", id, Version(db, "ana"), "Ana", "Usuario", true, new[] { "ArcaPyR", "Inventado", Permisos.SoloAdmin }).GetAwaiter().GetResult();
                 var json = Una<string>(db, "SELECT PermisosJson FROM Usuarios WHERE Username='ana'");
                 if (json.Contains("Inventado") || json.Contains(Permisos.SoloAdmin)) throw new Exception($"Guardó un permiso que no es del catálogo: {json}");
                 if (!json.Contains("ArcaPyR")) throw new Exception("Perdió un permiso válido");
@@ -91,27 +93,35 @@ static class UsuariosAdminTests
             {
                 var admin = new AdministracionUsuarios(db);
                 var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='admin'");
-                if (!Motivo(() => admin.Guardar("admin", id, "Administrador", "Usuario", true, Array.Empty<string>())).Contains("a vos mismo")) throw new Exception("Dejó que un administrador se quitara el rol");
-                if (!Motivo(() => admin.Guardar("admin", id, "Administrador", "Admin", false, Array.Empty<string>())).Contains("desactivarte")) throw new Exception("Dejó que un administrador se desactivara");
+                if (!Motivo(() => admin.Guardar("admin", id, Version(db, "admin"), "Administrador", "Usuario", true, Array.Empty<string>())).Contains("a vos mismo")) throw new Exception("Dejó que un administrador se quitara el rol");
+                if (!Motivo(() => admin.Guardar("admin", id, Version(db, "admin"), "Administrador", "Admin", false, Array.Empty<string>())).Contains("desactivarte")) throw new Exception("Dejó que un administrador se desactivara");
                 if (Una<string>(db, "SELECT Rol FROM Usuarios WHERE Username='admin'") != "Admin") throw new Exception("Cambió el rol igual");
             }
             finally { Limpiar(db); }
         });
 
-        test("Usuarios: el único administrador activo no puede quedar sin rol (regla 7)", () =>
+        test("Usuarios: el sistema no puede quedarse sin ningún administrador activo (regla 7)", () =>
         {
-            // Lo baja de rol otro administrador: la validación tiene que estar en la transacción, no sólo en la pantalla.
-            var db = NuevaBase(Fila("unico", "Único admin", "Admin"), Fila("dormido", "Admin desactivado", "Admin", activo: 0));
+            // Desde que el actor se revalida dentro de la transacción (revisión 1, hallazgo 4), quien guarda es
+            // siempre un Admin activo. Entonces la única vía para dejar el sistema sin administradores es sobre
+            // uno mismo, y la autoprotección la corta. La comprobación del «último Admin» queda igual, como red:
+            // esta prueba fija las tres salidas, que es lo que importa.
+            var db = NuevaBase(Fila("unico", "Único admin", "Admin"), Fila("dormido", "Admin desactivado", "Admin", activo: 0), Fila("ana", "Ana"));
             try
             {
                 var admin = new AdministracionUsuarios(db);
-                var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='unico'");
-                if (!Motivo(() => admin.Guardar("otro", id, "Único admin", "Usuario", true, Array.Empty<string>())).Contains("único administrador activo")) throw new Exception("Dejó el sistema sin ningún administrador activo");
-                if (!Motivo(() => admin.Guardar("otro", id, "Único admin", "Admin", false, Array.Empty<string>())).Contains("único administrador activo")) throw new Exception("Dejó desactivar al único administrador activo");
-                // Con otro admin activo, el mismo cambio sale.
+                var yo = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='unico'");
+                if (!Motivo(() => admin.Guardar("unico", yo, Version(db, "unico"), "Único admin", "Usuario", true, Array.Empty<string>())).Contains("a vos mismo")) throw new Exception("El único administrador se quitó el rol");
+                if (!Motivo(() => admin.Guardar("unico", yo, Version(db, "unico"), "Único admin", "Admin", false, Array.Empty<string>())).Contains("desactivarte")) throw new Exception("El único administrador se desactivó");
+                // Y nadie que no sea administrador activo puede hacerlo por él.
+                foreach (var actor in new[] { "dormido", "ana", "" })
+                    if (!Motivo(() => admin.Guardar(actor, yo, Version(db, "unico"), "Único admin", "Usuario", true, Array.Empty<string>())).Contains("administrador activo"))
+                        throw new Exception($"«{actor}» pudo bajar de rol al único administrador");
+                if (Una<long>(db, "SELECT COUNT(*) FROM Usuarios WHERE Rol='Admin' AND Activo=1") != 1) throw new Exception("El sistema quedó sin ningún administrador activo");
+                // Con dos administradores activos, bajar a uno sí se puede: queda el otro.
                 using (var c = new SqliteConnection("Data Source=" + db)) { c.Open(); using var cmd = c.CreateCommand(); cmd.CommandText = "UPDATE Usuarios SET Activo=1 WHERE Username='dormido'"; cmd.ExecuteNonQuery(); }
-                admin.Guardar("otro", id, "Único admin", "Usuario", true, Array.Empty<string>()).GetAwaiter().GetResult();
-                if (Una<string>(db, "SELECT Rol FROM Usuarios WHERE Username='unico'") != "Usuario") throw new Exception("No dejó bajarlo de rol habiendo otro administrador activo");
+                admin.Guardar("dormido", yo, Version(db, "unico"), "Único admin", "Usuario", true, Array.Empty<string>()).GetAwaiter().GetResult();
+                if (Una<long>(db, "SELECT COUNT(*) FROM Usuarios WHERE Rol='Admin' AND Activo=1") != 1) throw new Exception("Habiendo dos administradores activos tenía que poder bajar a uno");
             }
             finally { Limpiar(db); }
         });
@@ -185,6 +195,90 @@ static class UsuariosAdminTests
             if (sesiones.RevocarUsuario("ANA") != 2) throw new Exception("Tiene que cortar las dos sesiones de ana, sin importar mayúsculas");
             if (sesiones.IsActive(ana1) || sesiones.IsActive(ana2)) throw new Exception("Quedó viva una sesión de ana");
             if (!sesiones.IsActive(otro)) throw new Exception("Cortó la sesión de otro usuario");
+        });
+
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5 - Revisión 1 de Codex (hallazgo 2): dos administradores sobre la misma ficha.
+        test("Usuarios: un guardado sobre una ficha vieja se rechaza y no deshace lo que hizo el otro", () =>
+        {
+            var db = NuevaBase(Fila("admin", "Administrador", "Admin"), Fila("otro", "Otro admin", "Admin"), Fila("ana", "Ana", permisos: "[\"ArcaPyR\",\"AgrProcesador\"]"));
+            try
+            {
+                var admin = new AdministracionUsuarios(db);
+                var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='ana'");
+                var fichaVieja = Version(db, "ana");
+                // El primero le saca un permiso.
+                admin.Guardar("admin", id, fichaVieja, "Ana", "Usuario", true, new[] { "ArcaPyR" }).GetAwaiter().GetResult();
+                // El segundo tenía la ficha abierta de antes y sólo cambia el nombre: no puede devolver el permiso revocado.
+                var motivo = Motivo(() => admin.Guardar("otro", id, fichaVieja, "Ana López", "Usuario", true, new[] { "ArcaPyR", "AgrProcesador" }));
+                if (!motivo.Contains("Recargá la ficha")) throw new Exception("Dejó guardar sobre una ficha vieja: " + motivo);
+                if (Una<string>(db, "SELECT PermisosJson FROM Usuarios WHERE Username='ana'").Contains("AgrProcesador")) throw new Exception("Restauró un permiso que otro administrador acababa de revocar");
+                // Con la ficha recargada sí guarda.
+                admin.Guardar("otro", id, Version(db, "ana"), "Ana López", "Usuario", true, new[] { "ArcaPyR" }).GetAwaiter().GetResult();
+                if (Una<string>(db, "SELECT Nombre FROM Usuarios WHERE Username='ana'") != "Ana López") throw new Exception("No guardó con la ficha recargada");
+            }
+            finally { Limpiar(db); }
+        });
+
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Revisión 1 de Codex (hallazgo 4): entre autorizar y escribir pueden sacarle el rol al actor.
+        test("Usuarios: quien dejó de ser administrador activo no puede guardar", () =>
+        {
+            var db = NuevaBase(Fila("admin", "Administrador", "Admin"), Fila("caido", "Ex admin", activo: 0), Fila("ana", "Ana"));
+            try
+            {
+                var admin = new AdministracionUsuarios(db);
+                var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='ana'");
+                foreach (var actor in new[] { "caido", "ana", "fantasma", "" })
+                    if (!Motivo(() => admin.Guardar(actor, id, Version(db, "ana"), "Ana", "Usuario", true, new[] { "ArcaPyR" })).Contains("administrador activo"))
+                        throw new Exception($"Dejó guardar a «{actor}»");
+                if (Una<string>(db, "SELECT PermisosJson FROM Usuarios WHERE Username='ana'") != "[]") throw new Exception("Guardó igual");
+                if (!Motivo(() => admin.Crear("ana", "nuevo", "Nuevo", "contraseña1", "contraseña1", "Usuario", Array.Empty<string>())).Contains("administrador activo")) throw new Exception("Dejó crear un usuario a quien no es administrador");
+            }
+            finally { Limpiar(db); }
+        });
+
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,10 - Revisión 1 de Codex (hallazgo 3): la regla 4 se decide con la base, no con lo que la ficha creía.
+        test("Usuarios: el rol de un usuario de AppHub no se pisa aunque la ficha mande uno", () =>
+        {
+            var db = NuevaBase(Fila("admin", "Administrador", "Admin"), Fila("ana", "Ana", correo: "ana@alvear.test", oid: "oid-1", hash: "!"));
+            try
+            {
+                var admin = new AdministracionUsuarios(db);
+                var id = Una<long>(db, "SELECT Id FROM Usuarios WHERE Username='ana'");
+                if (!Motivo(() => admin.Guardar("admin", id, Version(db, "ana"), "Ana", "Admin", true, Array.Empty<string>())).Contains("lo maneja AppHub")) throw new Exception("Dejó cambiarle el rol a un usuario de AppHub");
+                if (Una<string>(db, "SELECT Rol FROM Usuarios WHERE Username='ana'") != "Usuario") throw new Exception("Le cambió el rol igual");
+                // Mandando el mismo rol (o null, como hace la pantalla) sí se puede editar el resto.
+                var r = admin.Guardar("admin", id, Version(db, "ana"), "Ana López", null, true, new[] { "ArcaPyR" }).GetAwaiter().GetResult();
+                if (!r.CambioAcceso) throw new Exception("Cambiaron los permisos: hay que cortarle las sesiones");
+                if (Una<string>(db, "SELECT Nombre FROM Usuarios WHERE Username='ana'") != "Ana López") throw new Exception("No guardó el nombre");
+            }
+            finally { Limpiar(db); }
+        });
+
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Revisión 1 de Codex (hallazgo 5): una instalación que nunca entró por AppHub no tiene las columnas Correo ni OidMicrosoft.
+        test("Usuarios: la pantalla funciona con una base anterior a las columnas de AppHub", () =>
+        {
+            var db = Path.Combine(Path.GetTempPath(), "agr-admin-viejo-" + Guid.NewGuid() + ".db");
+            using (var c = new SqliteConnection("Data Source=" + db))
+            {
+                c.Open(); using var cmd = c.CreateCommand();
+                cmd.CommandText = "CREATE TABLE Usuarios(Id INTEGER PRIMARY KEY AUTOINCREMENT,Username TEXT NOT NULL UNIQUE COLLATE NOCASE,PasswordHash TEXT NOT NULL,Nombre TEXT NOT NULL DEFAULT '',Activo INTEGER NOT NULL DEFAULT 1,Rol TEXT NOT NULL DEFAULT 'Usuario',PermisosJson TEXT NOT NULL DEFAULT '[]');"
+                    + "INSERT INTO Usuarios(Username,PasswordHash,Nombre,Activo,Rol,PermisosJson) VALUES('admin','x','Administrador',1,'Admin','[]')";
+                cmd.ExecuteNonQuery();
+            }
+            try
+            {
+                var admin = new AdministracionUsuarios(db);
+                var lista = admin.Listar().GetAwaiter().GetResult();
+                if (lista.Count != 1) throw new Exception("No pudo listar con el esquema anterior");
+                if (lista[0].RolLoManejaAppHub) throw new Exception("Sin columnas de AppHub nadie puede estar gestionado por AppHub");
+                // Al escribir se agregan las columnas, igual que hace UserStorage al primer ingreso por AppHub.
+                admin.Crear("admin", "jperez", "Juan Pérez", "contraseña1", "contraseña1", "Usuario", Array.Empty<string>()).GetAwaiter().GetResult();
+                using var c2 = new SqliteConnection("Data Source=" + db); c2.Open(); using var q = c2.CreateCommand();
+                q.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Usuarios') WHERE name IN ('Correo','OidMicrosoft')";
+                if (Convert.ToInt64(q.ExecuteScalar()) != 2) throw new Exception("No agregó las columnas al escribir");
+                if (admin.Listar().GetAwaiter().GetResult().Count != 2) throw new Exception("No lista al usuario recién creado");
+            }
+            finally { Limpiar(db); }
         });
 
         test("AppHub: el claim «role» se lee y un valor raro se trata como ausente", () =>

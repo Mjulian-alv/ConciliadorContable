@@ -32,6 +32,7 @@ public static class Permisos
     /// <summary>Una política por permiso: Admin o el permiso propio, como en el escritorio.</summary>
     public static void Registrar(AuthorizationOptions o)
     {
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 4 - Recorre el catálogo único en vez de concatenar los tres arreglos acá: un módulo nuevo entra solo, y es la misma lista que valida lo que llega del navegador.
         foreach (var permiso in Todos)
             o.AddPolicy(permiso, p => p.RequireAuthenticatedUser().RequireAssertion(c => Tiene(c.User, permiso)));
         // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Administración de usuarios: exige el rol, no un permiso.

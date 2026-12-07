@@ -15,7 +15,15 @@ public sealed class IdentidadAppHub(RequestDelegate next,IdentidadAppHubOptions 
         if(id==null){log.LogWarning("Identidad de AppHub rechazada: {Motivo}.",motivo);ctx.Items[ItemAviso]="rechazada";await next(ctx);return;}
         // Ya hay una sesión de esta misma persona abierta por AppHub: no se toca la base en cada pedido.
         var actual=await ctx.AuthenticateAsync("Cookies");
-        if(actual.Succeeded&&actual.Principal!.HasClaim("via","apphub")&&string.Equals(actual.Principal.FindFirstValue("correo"),id.Correo,StringComparison.OrdinalIgnoreCase)){ctx.User=actual.Principal;await next(ctx);return;}
+        var misma=actual.Succeeded&&actual.Principal!.HasClaim("via","apphub")&&string.Equals(actual.Principal.FindFirstValue("correo"),id.Correo,StringComparison.OrdinalIgnoreCase);
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - Revisión 1 de Codex (hallazgo 1): la sesión sólo se reutiliza si el rol de la cookie coincide con el que trae el token. Si AppHub bajó de rol a alguien con la sesión abierta, reutilizarla le dejaba el Admin vigente hasta ocho horas. El token ya se valida en cada pedido, así que comparar no cuesta una consulta más; sólo cuando difieren se vuelve a leer la base y se firma de nuevo.
+        if(misma&&id.Administrador is bool esAdminToken&&esAdminToken!=actual.Principal!.IsInRole("Admin"))
+        {
+            log.LogInformation("AppHub cambió el rol de un usuario con sesión abierta: se rehace la sesión.");
+            sessions.Revoke(actual.Principal);
+            misma=false;
+        }
+        if(misma){ctx.User=actual.Principal!;await next(ctx);return;}
         IngresoMicrosoft r;
         // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - El rol del token viaja a la base: quien administra AppHub administra el Conciliador. Con el token sin «role» (id.Administrador == null) no se cambia nada y sigue valiendo la lista local.
         try{r=await users.IngresarMicrosoftAsync(id.Oid,id.Correo,id.Nombre,o.EsAdministradorInicial(id.Correo),id.Administrador);}

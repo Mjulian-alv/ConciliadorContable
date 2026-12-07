@@ -183,10 +183,11 @@ else
             var quien=await Access.RequireUser(Permisos.SoloAdmin);
             // Regla 4: si lo maneja AppHub no se manda rol, así no se pisa lo que sincroniza el token.
             var rolAEnviar=elegido.RolLoManejaAppHub?null:rol;
-            var afectado=await Admin.Guardar(quien,elegido.Id,nombre,rolAEnviar,activo,permisos);
-            // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5 - Sólo se cortan sesiones si cambió algo que afecta el acceso, y nunca la propia: cambiarse el nombre no debería echarte.
-            var cambioAcceso=elegido.Rol!=(rolAEnviar??elegido.Rol)||elegido.Activo!=activo||!elegido.Permisos.OrderBy(x=>x,StringComparer.Ordinal).SequenceEqual(permisos.OrderBy(x=>x,StringComparer.Ordinal));
-            var cortadas=cambioAcceso&&!string.Equals(afectado,quien,StringComparison.OrdinalIgnoreCase)?Sesiones.RevocarUsuario(afectado):0;
+            // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5 - Revisión 1 de Codex (hallazgo 2): se manda la versión que tenía la ficha al cargarse; si otro administrador se adelantó, el guardado se rechaza en vez de pisarlo. Y quién decide si hay que cortar sesiones es la transacción, no esta ficha, que puede estar vieja.
+            var r=await Admin.Guardar(quien,elegido.Id,elegido.Version,nombre,rolAEnviar,activo,permisos);
+            var afectado=r.Usuario;
+            // Nunca la sesión propia: cambiarse el nombre no debería echarte.
+            var cortadas=r.CambioAcceso&&!string.Equals(afectado,quien,StringComparison.OrdinalIgnoreCase)?Sesiones.RevocarUsuario(afectado):0;
             // Recargar vuelve a elegir al usuario y limpia los mensajes, así que el aviso se pone después.
             await Recargar();
             aviso="Cambios guardados."+(cortadas>0?$" Se cerraron {cortadas} sesión(es) de {afectado}: vuelve a entrar con los permisos nuevos.":"");

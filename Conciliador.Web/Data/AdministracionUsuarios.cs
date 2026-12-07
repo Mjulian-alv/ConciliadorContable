@@ -17,10 +17,16 @@ public sealed record UsuarioAdmin(long Id, string Username, string Nombre, strin
     public bool RolLoManejaAppHub => Oid.Length > 0 || Correo.Length > 0;
     // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 6,7 - Regla 11: criterio distinto al del rol, a propósito. Un usuario local con contraseña a quien AppHub adoptó por correo tiene el rol bloqueado pero conserva la contraseña, que le sirve para el escritorio.
     public bool AdmiteContrasena => Oid.Length == 0 && TieneContrasena;
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5 - Revisión 1 de Codex (hallazgo 2): huella de lo que la ficha puede editar. Se manda al guardar y se compara dentro de la transacción, así un guardado hecho sobre una ficha vieja no deshace lo que otro administrador acaba de cambiar.
+    public string Version => string.Join("\u0001", Nombre, Rol, Activo ? "1" : "0", string.Join(",", Permisos.OrderBy(x => x, StringComparer.Ordinal)));
 }
 
 /// <summary>Una fila del historial de cambios (ítem 9).</summary>
 public sealed record CambioUsuario(DateTimeOffset Fecha, string Quien, string Destino, string Accion, string Detalle);
+
+/// <summary>Resultado de un guardado: a quién afectó y si cambió algo que afecte el acceso (para cortarle las sesiones).</summary>
+// Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5 - Revisión 1 de Codex (hallazgo 2): quién decide si hay que revocar sesiones es la transacción, no la ficha de la pantalla, que puede estar vieja.
+public sealed record ResultadoGuardado(string Usuario, bool CambioAcceso);
 
 // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 9 - La tabla se crea antes de la primera escritura, no al abrir la pantalla: así el historial se puede leer con la base en sólo lectura y muestra el estado vacío en vez de fallar.
 public static class AuditoriaUsuarios
@@ -59,6 +65,8 @@ public sealed class AdministracionUsuarios(string path)
     static readonly Regex UsuarioValido = new("^[A-Za-z0-9._-]{3,32}$", RegexOptions.Compiled);
     /// <summary>Marca de «esta cuenta no tiene contraseña usable»; la pone el alta por AppHub (TAREA 00140). Nunca coincide con un SHA-256.</summary>
     const string SinContrasena = "!";
+    /// <summary>Lo que ve la pantalla cuando otro administrador se adelantó. La UI lo muestra tal cual.</summary>
+    public const string Conflicto = "Otro administrador cambió este usuario mientras lo tenías abierto. Recargá la ficha y revisá antes de volver a guardar.";
 
     static string Hash(string clave) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(clave))).ToLowerInvariant();
 
@@ -68,6 +76,28 @@ public sealed class AdministracionUsuarios(string path)
         var c = new SqliteConnection(new SqliteConnectionStringBuilder { DataSource = path, Mode = escritura ? SqliteOpenMode.ReadWrite : SqliteOpenMode.ReadOnly }.ToString());
         await c.OpenAsync();
         return c;
+    }
+
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Revisión 1 de Codex (hallazgo 5): las columnas de AppHub (Correo, OidMicrosoft) las agrega UserStorage al primer ingreso por AppHub. En una instalación que nunca lo usó todavía no existen, y la pantalla no puede romperse por eso.
+    static async Task<bool> ColumnasAppHub(SqliteConnection c, SqliteTransaction? tx = null)
+    {
+        using var q = c.CreateCommand(); q.Transaction = tx;
+        q.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Usuarios') WHERE name IN ('Correo','OidMicrosoft')";
+        return Convert.ToInt64(await q.ExecuteScalarAsync()) == 2;
+    }
+
+    /// <summary>Con escritura disponible se agregan, igual que hace UserStorage, para que la pantalla y el ingreso por AppHub vean el mismo esquema.</summary>
+    static async Task AsegurarColumnas(SqliteConnection c)
+    {
+        if (await ColumnasAppHub(c)) return;
+        foreach (var col in new[] { "Correo", "OidMicrosoft" })
+        {
+            using var q = c.CreateCommand();
+            q.CommandText = "SELECT COUNT(*) FROM pragma_table_info('Usuarios') WHERE name=@n"; q.Parameters.AddWithValue("@n", col);
+            if (Convert.ToInt64(await q.ExecuteScalarAsync()) > 0) continue;
+            using var a = c.CreateCommand(); a.CommandText = $"ALTER TABLE Usuarios ADD COLUMN {col} TEXT NULL";
+            try { await a.ExecuteNonQueryAsync(); } catch (SqliteException) { /* otro proceso la agregó primero */ }
+        }
     }
 
     // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Regla 16: con la base de sólo lectura el listado se muestra igual y las acciones quedan deshabilitadas con el motivo, en vez de fallar a mitad de camino.
@@ -93,7 +123,9 @@ public sealed class AdministracionUsuarios(string path)
         catch (JsonException) { return new(); }
     }
 
-    const string Columnas = "SELECT Id,Username,Nombre,Rol,Activo,PermisosJson,COALESCE(Correo,''),COALESCE(OidMicrosoft,''),PasswordHash FROM Usuarios";
+    static string Columnas(bool conAppHub) =>
+        "SELECT Id,Username,Nombre,Rol,Activo,PermisosJson," + (conAppHub ? "COALESCE(Correo,''),COALESCE(OidMicrosoft,'')" : "'',''") + ",PasswordHash FROM Usuarios";
+
     static UsuarioAdmin Fila(SqliteDataReader r) =>
         new(r.GetInt64(0), r.GetString(1), r.GetString(2), r.GetString(3), r.GetInt64(4) == 1, Permisos(r.GetString(5)), r.GetString(6), r.GetString(7), r.GetString(8) != SinContrasena);
 
@@ -101,19 +133,29 @@ public sealed class AdministracionUsuarios(string path)
     public async Task<List<UsuarioAdmin>> Listar()
     {
         await using var c = await Abrir(false);
-        using var cmd = c.CreateCommand(); cmd.CommandText = Columnas + " ORDER BY Activo DESC, Nombre COLLATE NOCASE";
+        using var cmd = c.CreateCommand(); cmd.CommandText = Columnas(await ColumnasAppHub(c)) + " ORDER BY Activo DESC, Nombre COLLATE NOCASE";
         using var r = await cmd.ExecuteReaderAsync();
         var lista = new List<UsuarioAdmin>();
         while (await r.ReadAsync()) lista.Add(Fila((SqliteDataReader)r));
         return lista;
     }
 
-    static async Task<UsuarioAdmin?> Leer(SqliteConnection c, SqliteTransaction? tx, long id)
+    static async Task<UsuarioAdmin?> Leer(SqliteConnection c, SqliteTransaction? tx, long id, bool conAppHub)
     {
-        using var cmd = c.CreateCommand(); cmd.Transaction = tx; cmd.CommandText = Columnas + " WHERE Id=@i";
+        using var cmd = c.CreateCommand(); cmd.Transaction = tx; cmd.CommandText = Columnas(conAppHub) + " WHERE Id=@i";
         cmd.Parameters.AddWithValue("@i", id);
         using var r = await cmd.ExecuteReaderAsync();
         return await r.ReadAsync() ? Fila((SqliteDataReader)r) : null;
+    }
+
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Revisión 1 de Codex (hallazgo 4): entre que la pantalla autoriza al actor y que la escritura toma el candado de SQLite pueden desactivarlo o bajarlo de rol. Se revalida adentro de la transacción, que es donde el cambio realmente ocurre.
+    static async Task ValidarActor(SqliteConnection c, SqliteTransaction tx, string actor)
+    {
+        using var cmd = c.CreateCommand(); cmd.Transaction = tx;
+        cmd.CommandText = "SELECT COUNT(*) FROM Usuarios WHERE Username=@u AND Activo=1 AND Rol='Admin'";
+        cmd.Parameters.AddWithValue("@u", actor ?? "");
+        if (Convert.ToInt64(await cmd.ExecuteScalarAsync()) == 0)
+            throw new InvalidOperationException("Tu usuario ya no es administrador activo: el cambio no se guardó.");
     }
 
     /// <summary>Cuántos administradores activos hay, sin contar a <paramref name="exceptoId"/>.</summary>
@@ -150,10 +192,10 @@ public sealed class AdministracionUsuarios(string path)
         return p.Count == 0 ? "(ninguno)" : string.Join(", ", p);
     }
 
-    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5,9 - Guardado del nombre, el rol, el estado y los permisos, con la regla del último Admin comprobada DENTRO de la transacción: dos administradores pueden guardar a la vez y la validación de la pantalla no alcanza.
-    /// <param name="rol">null cuando lo maneja AppHub (regla 4): no se toca.</param>
-    /// <returns>El usuario afectado, para cortarle las sesiones abiertas.</returns>
-    public async Task<string> Guardar(string actor, long id, string nombre, string? rol, bool activo, IEnumerable<string> permisos)
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5,9 - Guardado del nombre, el rol, el estado y los permisos. Todo lo que decide se comprueba DENTRO de la transacción: dos administradores pueden guardar a la vez y lo que vio la pantalla puede haber quedado viejo.
+    /// <param name="versionEsperada">La <see cref="UsuarioAdmin.Version"/> que tenía la ficha al cargarse.</param>
+    /// <param name="rol">null cuando la pantalla sabe que lo maneja AppHub (regla 4); igual se revalida acá.</param>
+    public async Task<ResultadoGuardado> Guardar(string actor, long id, string versionEsperada, string nombre, string? rol, bool activo, IEnumerable<string> permisos)
     {
         ValidarNombre(nombre);
         if (rol != null && rol != "Admin" && rol != "Usuario") throw new InvalidOperationException("El rol tiene que ser Usuario o Admin.");
@@ -161,15 +203,26 @@ public sealed class AdministracionUsuarios(string path)
         var json = PermisosJson(permisos);
 
         await using var c = await Abrir(true);
+        await AsegurarColumnas(c);
         await AuditoriaUsuarios.Asegurar(c);
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
-        var antes = await Leer(c, tx, id) ?? throw new InvalidOperationException("El usuario ya no existe.");
-        var rolFinal = rol ?? antes.Rol;
+        await ValidarActor(c, tx, actor);
+        var antes = await Leer(c, tx, id, await ColumnasAppHub(c, tx)) ?? throw new InvalidOperationException("El usuario ya no existe.");
+
+        // Revisión 1 de Codex (hallazgo 2): si cambió algo de lo que la ficha podía editar, no se pisa; se pide recargar.
+        if (antes.Version != versionEsperada) throw new InvalidOperationException(Conflicto);
+
+        // Revisión 1 de Codex (hallazgo 3): la regla 4 se decide con lo que dice la base ahora, no con lo que la ficha creía. Si la cuenta se vinculó a AppHub mientras estaba abierta, un cambio de rol no puede pasar.
+        if (antes.RolLoManejaAppHub && rol != null && rol != antes.Rol) throw new InvalidOperationException("El rol de este usuario lo maneja AppHub y no se cambia desde acá. Recargá la ficha.");
+        var rolFinal = antes.RolLoManejaAppHub ? antes.Rol : (rol ?? antes.Rol);
 
         // Regla 7: nadie se saca a sí mismo el rol ni se desactiva, y el sistema no se queda sin ningún Admin activo.
         var propio = string.Equals(antes.Username, actor, StringComparison.OrdinalIgnoreCase);
         if (propio && antes.EsAdmin && rolFinal != "Admin") throw new InvalidOperationException("No podés quitarte a vos mismo el rol de administrador.");
         if (propio && !activo) throw new InvalidOperationException("No podés desactivarte a vos mismo.");
+        // Red de seguridad: desde que el actor se revalida acá adentro (revisión 1, hallazgo 4) quien guarda es siempre
+        // un Admin activo, así que la única vía para dejar el sistema sin administradores es sobre uno mismo, y las dos
+        // líneas de arriba ya la cortan. Se deja igual: si mañana se afloja ValidarActor, el invariante sigue protegido.
         var dejaDeSerAdminActivo = antes.EsAdmin && antes.Activo && (rolFinal != "Admin" || !activo);
         if (dejaDeSerAdminActivo && await OtrosAdminsActivos(c, tx, id) == 0)
             throw new InvalidOperationException("Es el único administrador activo: el sistema quedaría sin nadie que pueda administrar usuarios.");
@@ -187,15 +240,16 @@ public sealed class AdministracionUsuarios(string path)
         }
 
         // Una fila por acción: el historial tiene que decir qué cambió, no sólo que se guardó.
+        var ahora = Permisos(json);
+        var cambioPermisos = !antes.Permisos.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(ahora);
         if (antes.Nombre != nombre) await AuditoriaUsuarios.Registrar(c, tx, actor, antes.Username, "Nombre", $"{antes.Nombre} → {nombre}");
         if (antes.Rol != rolFinal) await AuditoriaUsuarios.Registrar(c, tx, actor, antes.Username, "Rol", $"{antes.Rol} → {rolFinal}");
         if (antes.Activo != activo) await AuditoriaUsuarios.Registrar(c, tx, actor, antes.Username, "Activo", antes.Activo ? "Activo → Desactivado" : "Desactivado → Activo");
-        var ahora = Permisos(json);
-        if (!antes.Permisos.OrderBy(x => x, StringComparer.Ordinal).SequenceEqual(ahora))
-            await AuditoriaUsuarios.Registrar(c, tx, actor, antes.Username, "Permisos", $"{Lista(antes.Permisos)} → {Lista(ahora)}");
+        if (cambioPermisos) await AuditoriaUsuarios.Registrar(c, tx, actor, antes.Username, "Permisos", $"{Lista(antes.Permisos)} → {Lista(ahora)}");
 
         await tx.CommitAsync();
-        return antes.Username;
+        // Lo que decide si hay que cortarle las sesiones es este diff, no el de la pantalla.
+        return new(antes.Username, antes.Rol != rolFinal || antes.Activo != activo || cambioPermisos);
     }
 
     // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 6 - Alta de usuario local. El hash es el mismo SHA-256 del escritorio (AuthService.HashPassword): si no, el usuario no podría entrar ahí.
@@ -210,8 +264,10 @@ public sealed class AdministracionUsuarios(string path)
         var json = PermisosJson(permisos);
 
         await using var c = await Abrir(true);
+        await AsegurarColumnas(c);
         await AuditoriaUsuarios.Asegurar(c);
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
+        await ValidarActor(c, tx, actor);
         using (var existe = c.CreateCommand())
         {
             existe.Transaction = tx;
@@ -242,9 +298,11 @@ public sealed class AdministracionUsuarios(string path)
     {
         ValidarClave(clave, claveRepetida);
         await using var c = await Abrir(true);
+        await AsegurarColumnas(c);
         await AuditoriaUsuarios.Asegurar(c);
         await using var tx = (SqliteTransaction)await c.BeginTransactionAsync();
-        var usuario = await Leer(c, tx, id) ?? throw new InvalidOperationException("El usuario ya no existe.");
+        await ValidarActor(c, tx, actor);
+        var usuario = await Leer(c, tx, id, await ColumnasAppHub(c, tx)) ?? throw new InvalidOperationException("El usuario ya no existe.");
         // Regla 11: a un usuario de AppHub no se le pone contraseña, que sería una segunda puerta de entrada.
         if (!usuario.AdmiteContrasena) throw new InvalidOperationException("Este usuario ingresa por AppHub: no tiene contraseña.");
         using (var cmd = c.CreateCommand())

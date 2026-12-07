@@ -281,5 +281,30 @@ static class IdentidadAppHubTests
             }
             finally { Limpiar(db); }
         });
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - Revisión 1 de Codex (hallazgo 1): con la sesión abierta, una baja de rol en AppHub tiene que aplicarse igual.
+        test("AppHub: si el token trae otro rol que la cookie, la sesión se rehace en vez de reutilizarse", () =>
+        {
+            var db = NuevaBase(true, "INSERT INTO Usuarios(Username,PasswordHash,Nombre,Activo,Rol,PermisosJson,Correo,OidMicrosoft) VALUES('ana','!','Ana',1,'Admin','[]','ana@alvear.test','oid-1')");
+            try
+            {
+                ClaimsPrincipal Cookie(string rol)
+                {
+                    var p = new WebUser("ana", "Ana", rol, new()).Principal(false);
+                    var i = (ClaimsIdentity)p.Identity!; i.AddClaim(new Claim("via", "apphub")); i.AddClaim(new Claim("correo", "ana@alvear.test"));
+                    return p;
+                }
+                // Mismo rol: se reutiliza, sin tocar la base.
+                var igual = Cookie("Admin");
+                var (siguio1, a1, c1) = Pasar(db, EmitirConRol("admin"), new Auth { Cookie = igual });
+                if (!siguio1 || a1.Emitida != null || c1.User != igual) throw new Exception("Con el mismo rol tiene que reutilizar la sesión");
+                // AppHub la bajó de rol: no se puede seguir con el Admin de la cookie.
+                var vieja = Cookie("Admin");
+                var (siguio2, a2, c2) = Pasar(db, EmitirConRol("user"), new Auth { Cookie = vieja });
+                if (!siguio2 || a2.Emitida == null) throw new Exception("Con el rol cambiado tiene que firmar de nuevo");
+                if (c2.User.IsInRole("Admin")) throw new Exception("La sesión nueva conservó el rol de administrador");
+                if (Una<string>(db, "SELECT Rol FROM Usuarios WHERE Username='ana'") != "Usuario") throw new Exception("No sincronizó la baja de rol en la base");
+            }
+            finally { Limpiar(db); }
+        });
     }
 }
