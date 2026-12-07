@@ -50,6 +50,8 @@ output/publish-web/
 output/publish-winforms/
 output/*.rar
 output/*.sql
+# Fecha: 07/12/2026 - TAREA: 00264 - Linea: 1 - El LEEME de cada versión también se copia a output/ al armar los paquetes; el original versionado está en docs/publicacion/.
+output/*.txt
 
 # Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Las capturas de las maquetas abren Chrome/Edge con perfiles temporales dentro de _fuente/ (decenas de MB, y a veces quedan tomados por un proceso vivo). El HTML y los .py de las maquetas sí se versionan; los perfiles y la caché de npm, no.
 docs/Diseño/*/_fuente/.chrome*/
