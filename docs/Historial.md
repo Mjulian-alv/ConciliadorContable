@@ -1773,5 +1773,7 @@ la misma clave, que es lo que valida la web); la pantalla no se abrió en el nav
 administradores reales guardando a la vez (el conflicto está probado por código, no con dos navegadores).
 
 **Mergeada a `main` el 07/12/2026** (merge `5523b3f`, `--no-ff`), con las 108 pruebas corriendo de nuevo sobre `main` después
-del merge (misma 1 con error preexistente). **Sin pushear, sin publicar y la rama `feature/00263` sigue viva**: según la
-convención, una rama está cerrada cuando además está pusheada.
+del merge (misma 1 con error preexistente). **Pusheada a `origin/main` el 07/12/2026** (`e39f42e`), después de revisar que lo
+que se subía no llevara secretos: el repo es público. Rama `feature/00263` borrada, y también `codex/arca-web`, que ya estaba
+mergeada desde hacía tiempo. **Sin publicar** (no se generó el paquete de `output/`, y la versión sigue siendo la 1.0.0: hay que
+subirla a 1.1.0 cuando se publique, porque esto es funcionalidad nueva).
