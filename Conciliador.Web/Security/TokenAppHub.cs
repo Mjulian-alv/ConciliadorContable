@@ -19,7 +19,8 @@ public sealed record IdentidadAppHubOptions(string Aplicacion,string Clave,strin
         return new(app,clave,c.GetSection("AppHub:AdministradoresIniciales").Get<string[]>()??Array.Empty<string>(),Math.Clamp(c.GetValue("AppHub:ToleranciaSegundos",30),0,300));
     }
 }
-public sealed record IdentidadToken(string Correo,string Nombre,string? Oid);
+// Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - Administrador sale del claim «role» del token, como en RecursosHumanos. null = el token no lo trae (AppHub todavía no tiene IdentidadIncluirRol para esta app): en ese caso no se sincroniza nada y vale el rol que ya esté en la base.
+public sealed record IdentidadToken(string Correo,string Nombre,string? Oid,bool? Administrador=null);
 public static class TokenAppHub
 {
     public const string Encabezado="X-AppHub-Identidad";
@@ -49,7 +50,9 @@ public static class TokenAppHub
             var correo=(S("email")??"").Trim();
             if(correo.Length==0||correo.Length>200||!MailAddress.TryCreate(correo,out var m)||m.Address!=correo||!correo.Contains('@')){motivo="correo";return null;}
             var nombre=(S("name")??"").Trim();
-            return new(correo,nombre.Length==0?correo:(nombre.Length>200?nombre[..200]:nombre),string.IsNullOrWhiteSpace(S("sub"))?null:S("sub"));
+            // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - Un «role» que no sea admin ni user se trata como ausente, no se rechaza el token: dejar a todos afuera por un valor inesperado es peor que no sincronizar el rol.
+            bool? administrador=S("role") switch{"admin"=>true,"user"=>false,_=>null};
+            return new(correo,nombre.Length==0?correo:(nombre.Length>200?nombre[..200]:nombre),string.IsNullOrWhiteSpace(S("sub"))?null:S("sub"),administrador);
         }
         catch(JsonException){motivo="json";return null;}
     }

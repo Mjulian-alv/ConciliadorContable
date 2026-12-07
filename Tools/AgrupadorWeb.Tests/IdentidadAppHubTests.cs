@@ -30,6 +30,8 @@ static class IdentidadAppHubTests
         var firma = alg == "none" ? "" : B64(HMACSHA256.HashData(Encoding.UTF8.GetBytes(clave), Encoding.ASCII.GetBytes(h + "." + p)));
         return h + "." + p + "." + firma;
     }
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - UsuariosAdminTests reutiliza este emisor para probar el claim «role»: con null el claim no va.
+    public static string EmitirConRol(string? rol) => Emitir(new Dictionary<string, object?> { ["role"] = rol });
     sealed class Auth : IAuthenticationService
     {
         public ClaimsPrincipal? Cookie; public ClaimsPrincipal? Emitida;

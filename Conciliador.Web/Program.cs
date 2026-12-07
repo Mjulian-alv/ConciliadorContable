@@ -15,6 +15,8 @@ builder.Services.AddSingleton(new WebMode(demo));builder.Services.AddSingleton<S
 // Fecha: 06/10/2026 - TAREA: 00067 - Linea: 1 - Permite resolver la carpeta compartida cuando un perfil aún no tiene ubicación ARCA.
 builder.Services.AddSingleton(new ArcaFolderOptions(builder.Configuration["Web:ArcaDirectory"]??""));
 builder.Services.AddSingleton(new UserStorage(builder.Configuration["Web:UsersDatabasePath"]??""));
+// Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - Administración de usuarios y permisos desde la web: misma base de usuarios que el login y que el escritorio.
+builder.Services.AddSingleton(new AdministracionUsuarios(builder.Configuration["Web:UsersDatabasePath"]??""));
 // Fecha: 28/10/2026 - TAREA: 00140 - Linea: 2 - Identidad de AppHub: con AppHub:ClaveCompartida vacía queda apagada y la web funciona sola, como antes.
 builder.Services.AddSingleton(IdentidadAppHubOptions.Desde(builder.Configuration));
 // Fecha: 06/10/2026 - TAREA: 00072 - Linea: 1,2 - PyR comparte identidad y conexión, con persistencia independiente de los perfiles fiscales.

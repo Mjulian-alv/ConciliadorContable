@@ -10,12 +10,26 @@
 {
     @if(!MenuPrincipal.Visibles(usuario).Any())
     {
-        <section class="panel"><div class="empty sin-acceso"><div class="empty-icon" aria-hidden="true">🔒</div><h2>Tu usuario todavía no tiene permisos asignados</h2><p class="muted">Pedile a un administrador que te habilite los accesos que necesitás y volvé a ingresar.</p></div></section>
+        @* Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - Regla 10: a quien entra por AppHub se le explica que el acceso está pendiente y se le ofrece volver al menú, en vez de dejarlo mirando un inicio vacío. Al salir de acá no hay «Cerrar sesión» (la sesión la abre AppHub en el pedido siguiente). *@
+        <section class="panel"><div class="empty sin-acceso"><div class="empty-icon" aria-hidden="true">🔒</div>
+            @if(usuario.HasClaim("via","apphub"))
+            {
+                <h2>Tu acceso al Conciliador está pendiente</h2>
+                <p class="muted">Ingresaste desde AppHub. Un administrador del Conciliador tiene que asignarte los permisos para que puedas trabajar.</p>
+                <p><a class="button primary" href="/">Volver al menú de AppHub ↗</a></p>
+            }
+            else
+            {
+                <h2>Tu usuario todavía no tiene permisos asignados</h2>
+                <p class="muted">Pedile a un administrador que te habilite los accesos que necesitás y volvé a ingresar.</p>
+            }
+        </div></section>
     }
     else
     {
         @* Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - El módulo «Asientos para el estudio» aparece en el inicio junto a los otros dos. *@
-        @foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador,MenuPrincipal.ModAsientos})
+        @* Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - Tarjeta de administración de usuarios, que sólo ve el rol Admin. *@
+        @foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador,MenuPrincipal.ModAsientos,MenuPrincipal.ModAdmin})
         {
             <div class="grp">@modulo</div>
             <div class="cards">

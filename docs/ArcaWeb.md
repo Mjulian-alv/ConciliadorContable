@@ -31,7 +31,17 @@ El host requiere configuración explícita. No toma la conexión por defecto de 
 Establecer mediante secretos del host o variables de entorno:
 
 - `ConnectionStrings__Arca`: conexión SQL Server a la misma base del módulo actual.
-- `Web__UsersDatabasePath`: ruta absoluta a `conciliador.db` del shell, accesible en modo lectura.
+- `Web__UsersDatabasePath`: ruta absoluta a `conciliador.db` del shell, **con permiso de escritura** para el
+  servicio, sobre el archivo y sobre su carpeta (SQLite en modo WAL también escribe `-wal` y `-shm`).
+  Dejó de alcanzar con lectura en la TAREA 00140, cuando la web empezó a dar de alta a los usuarios que entran
+  por AppHub, y en la 00263 se le sumó la administración de usuarios y permisos. Sin escritura, el ingreso por
+  AppHub falla con «AppHub no pudo confirmar tu identidad» y la pantalla de usuarios avisa que está en sólo
+  lectura y no deja guardar.
+- `AppHub__ClaveCompartida`, `AppHub__Aplicacion`: identidad de AppHub (TAREA 00140). En AppHub, además,
+  la app tiene que tener `IdentidadIncluirRol: true` para que el token traiga el claim `role`: con eso el rol de
+  administrador se sincroniza en cada ingreso (TAREA 00263) y no hace falta el escritorio para destrabar al
+  primer administrador. Sin esa marca sigue valiendo `AppHub__AdministradoresIniciales`, que sólo se aplica al
+  crear el usuario.
 - `Web__Demo=false` y `ASPNETCORE_ENVIRONMENT=Production`.
 - Configurar HTTPS con certificado válido y una URL del host. Las cookies reales requieren HTTPS.
 

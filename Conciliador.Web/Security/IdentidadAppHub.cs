@@ -17,7 +17,8 @@ public sealed class IdentidadAppHub(RequestDelegate next,IdentidadAppHubOptions 
         var actual=await ctx.AuthenticateAsync("Cookies");
         if(actual.Succeeded&&actual.Principal!.HasClaim("via","apphub")&&string.Equals(actual.Principal.FindFirstValue("correo"),id.Correo,StringComparison.OrdinalIgnoreCase)){ctx.User=actual.Principal;await next(ctx);return;}
         IngresoMicrosoft r;
-        try{r=await users.IngresarMicrosoftAsync(id.Oid,id.Correo,id.Nombre,o.EsAdministradorInicial(id.Correo));}
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 10 - El rol del token viaja a la base: quien administra AppHub administra el Conciliador. Con el token sin «role» (id.Administrador == null) no se cambia nada y sigue valiendo la lista local.
+        try{r=await users.IngresarMicrosoftAsync(id.Oid,id.Correo,id.Nombre,o.EsAdministradorInicial(id.Correo),id.Administrador);}
         catch(Exception ex)when(ex is InvalidOperationException||ex is Microsoft.Data.Sqlite.SqliteException){log.LogWarning("No se pudo resolver el usuario de AppHub: {Mensaje}",ex.Message);ctx.Items[ItemAviso]="rechazada";await next(ctx);return;}
         if(r.User==null){log.LogInformation("Ingreso por AppHub de un usuario desactivado.");ctx.Items[ItemAviso]="desactivado";await next(ctx);return;}
         if(r.Creado)log.LogInformation("Se creó un usuario desde AppHub{Admin}.",o.EsAdministradorInicial(id.Correo)?" como administrador inicial":" sin permisos");

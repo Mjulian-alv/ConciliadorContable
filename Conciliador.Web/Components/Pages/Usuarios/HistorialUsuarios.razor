@@ -1,0 +1,54 @@
+@page "/usuarios/historial"
+@attribute [Authorize(Policy = Permisos.SoloAdmin)]
+@inject AdministracionUsuarios Admin
+@* Fecha: 07/12/2026 - TAREA: 00263 - Linea: 9 - Historial de cambios (maquetas 05-historial y 05-historial-vacio). Se lee sin escribir: si la tabla todavía no existe, muestra el estado vacío en vez de fallar. *@
+<PageTitle>Historial de usuarios · Conciliador Contable</PageTitle>
+<div class="page-heading">
+    <div><p class="eyebrow">ADMINISTRACIÓN</p><h1>Historial de cambios</h1><p>Quién cambió qué, cuándo y sobre quién.</p></div>
+    <a class="button" href="usuarios">Volver a usuarios</a>
+</div>
+<div class="notice" role="note">Este historial registra lo que se cambia <strong>desde la web</strong> y la sincronización del rol que hace AppHub. Un cambio hecho desde el escritorio no aparece acá.</div>
+@if(error!=null){<div class="notice error" role="alert">@error</div>}
+@if(!cargado){<p class="muted">Cargando…</p>}
+else if(cambios.Count==0){<section class="panel"><p class="muted empty" style="text-align:center">Todavía no se registró ningún cambio.</p></section>}
+else
+{
+    <section class="panel">
+        <div class="table-wrap"><table>
+            <thead><tr><th>Fecha</th><th>Quién</th><th>Usuario afectado</th><th>Qué cambió</th><th>Detalle</th></tr></thead>
+            <tbody>
+            @foreach(var c in cambios)
+            {
+                <tr>
+                    <td>@(c.Fecha==DateTimeOffset.MinValue?"—":c.Fecha.ToLocalTime().ToString("dd/MM/yyyy HH:mm"))</td>
+                    <td>@(c.Quien=="AppHub"?(MarkupString)"<span class=\"badge neutral\">AppHub</span>":(MarkupString)System.Net.WebUtility.HtmlEncode(c.Quien))</td>
+                    <td>@c.Destino</td>
+                    <td>@Accion(c.Accion)</td>
+                    <td>@c.Detalle</td>
+                </tr>
+            }
+            </tbody></table></div>
+        @if(cambios.Count>=500){<p class="muted" style="margin-top:12px">Se muestran los 500 cambios más recientes.</p>}
+    </section>
+}
+@code {
+    List<CambioUsuario> cambios=new();
+    bool cargado;
+    string? error;
+
+    static string Accion(string a)=>a switch
+    {
+        "Alta"=>"Alta","Rol"=>"Rol","Permisos"=>"Permisos","Activo"=>"Estado","Nombre"=>"Nombre visible",
+        "Contrasena"=>"Contraseña",
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 9,10 - La sincronización desde AppHub cambia permisos efectivos sin que nadie toque la pantalla: se distingue de un cambio hecho a mano.
+        "RolAppHub"=>"Rol (sincronizado)",
+        _=>a,
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try{cambios=await Admin.Historial();}
+        catch(Exception ex){error=ex.Message;}
+        cargado=true;
+    }
+}
