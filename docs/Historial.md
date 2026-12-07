@@ -1829,5 +1829,8 @@ resultados al cambiar filtros») espera 7 filas en la grilla y la consulta devue
 separó del resto; no se había podido ver nunca porque la prueba del signo del débito abortaba la corrida antes. No se tocó: nada
 que ver con esta publicación.
 
+**Mergeada a `main` y pusheada el 07/12/2026** (merge `caca2df`), con el tag **`v1.1.0`** en el commit de la versión (`a9bf134`),
+igual criterio que `v1.0.0`. Rama `feature/00264` borrada. Revisión de secretos antes del push: el repo es público.
+
 **No probado:** la 1.1.0 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
 (compila y publica; no se corrió la ventana), y la instalación de los `.rar` en un equipo limpio.
