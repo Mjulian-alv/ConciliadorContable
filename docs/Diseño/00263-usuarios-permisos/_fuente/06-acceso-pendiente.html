@@ -1,0 +1,35 @@
+<!doctype html>
+<!-- Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - La maqueta usa el marco y los componentes visuales de Conciliador.Web. -->
+<html lang="es-AR"><head><meta charset="utf-8"><title>Inicio</title>
+<link rel="stylesheet" href="../../../../Conciliador.Web/wwwroot/app.css"><style>
+.sidebar .brand{margin-bottom:12px}
+.sidebar nav{gap:2px}
+.sidebar nav a{padding:6px 10px;font-size:12px;gap:7px}
+.sidebar .nav-caption{padding:13px 10px 5px}
+.sidebar-foot{padding:12px 4px}
+.workspace{display:grid;grid-template-columns:minmax(0,1.47fr) minmax(0,1fr);gap:18px;align-items:start}
+.workspace .panel{padding:19px}
+.workspace .table-wrap td,.workspace .table-wrap th{padding:11px 8px}
+.workspace .table-wrap td:nth-child(3){overflow-wrap:anywhere}
+.filter{display:flex;gap:12px;align-items:flex-end;margin:13px 0 16px;flex-wrap:wrap}
+.filter>label:first-child{flex:1;min-width:155px}
+.filter .check{min-height:39px}
+.checklist{display:grid;grid-template-columns:1fr 1fr;gap:15px 10px;margin:12px 0 0}
+.checklist h3{font-size:13px;margin-bottom:5px}
+.checklist label{font-size:12px;margin:3px 0}
+.divider{margin:17px 0;padding-top:15px;border-top:1px solid var(--line)}
+.end{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+.field-note{font-size:12px;margin:0 0 12px}
+.empty{padding:34px 12px;text-align:center;color:var(--muted)}
+.pending{max-width:660px}
+.modal{width:590px;max-height:none}
+.modal .checklist{grid-template-columns:repeat(3,1fr)}
+.modal .grid2{margin:12px 0}
+.scope{color:var(--muted);margin:0 0 16px}
+input[readonly],input:disabled,select:disabled{background:#f0f4f6!important}
+</style></head>
+<body><div class="app-shell"><aside class="sidebar"><a href="#" class="brand"><span class="brand-mark">C</span><span>Conciliador<small>CONTABLE</small></span></a>
+<div class="nav-caption">INICIO</div><nav><a href="#" class=active><span>⌂</span>Inicio</a></nav><div class="sidebar-foot"><span class="status-dot"></span>Camila Benítez<small>Alvear Supermercados · sesión de AppHub</small></div></aside>
+<div class="main-shell"><header class="topbar"><span>Conciliador Contable <span class="muted"> / Inicio</span></span><span class="pill">ENTORNO CONFIGURADO</span></header>
+<main class="content"><section class="panel pending"><h1>Acceso pendiente</h1><p>Tu acceso al Conciliador está pendiente: un administrador tiene que asignarte los permisos.</p><a class="button primary" href="#">Volver al menú de AppHub ↗</a></section></main><footer>Conciliador Contable · ARCA Cliente · Agrupador de Conceptos · v1.0.0</footer></div></div>
+</body></html>

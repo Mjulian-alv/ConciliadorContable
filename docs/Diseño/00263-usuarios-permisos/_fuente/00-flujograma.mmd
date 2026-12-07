@@ -1,0 +1,78 @@
+%% Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - El ingreso de AppHub y la edición web tienen alcances distintos.
+flowchart TD
+    Inicio(["Ingreso al Conciliador"]) --> Via{"¿Ingreso por AppHub?"}
+    Via -- Sí --> Token["Validar token e identificar a la persona"]
+    Token --> Valido{"¿Token válido?"}
+    Valido -- No --> Denegado(["Ingreso rechazado"])
+    Valido -- Sí --> Claim{"¿Trae role?"}
+    Claim -- "admin / user" --> Candidato["Rol del token: admin → Admin; user → Usuario"]
+    Candidato --> Cambio{"¿Usuario existente con cambio de rol?"}
+    Cambio -- Sí --> Sync["Actualizar sólo Rol y auditar RolAppHub<br/>Quien = AppHub, antes → después"]
+    Cambio -- No --> AltaHub["Si es nuevo, darlo de alta con el rol del token<br/>y sin permisos asignados"]
+    Claim -- No --> Respaldo["Conservar el rol existente<br/>Si es nuevo, aplicar AdministradoresIniciales"]
+    Sync --> Activo
+    AltaHub --> Activo
+    Respaldo --> Activo
+    Activo{"¿Usuario activo?<br/>La sincronización conserva Activo"} -- No --> Inactivo(["Ingreso bloqueado · sigue desactivado"])
+    Activo -- Sí --> Pendiente{"¿Sin rol Admin y sin permisos?"}
+    Pendiente -- Sí --> Portal(["Acceso pendiente · volver al menú de AppHub"])
+    Pendiente -- No --> Home["Inicio y menú lateral según rol y permisos"]
+    Via -- No --> Local["Ingreso local con credenciales"]
+    Local -- "Credenciales válidas y usuario activo" --> Home
+    Local -- "Ingreso rechazado" --> Denegado
+    Home --> Demo{"¿Modo demostración?"}
+    Demo -- Sí --> SinBase(["Usuarios no disponible"])
+    Demo -- No --> Admin{"¿Rol Admin?"}
+    Admin -- No --> SinAdmin(["Sin acceso a Usuarios ni a su historial"])
+    Admin -- Sí --> Pantalla["Abrir Usuarios desde el menú o la tarjeta<br/>Listar y filtrar usuarios activos e inactivos"]
+    Pantalla --> Escritura{"¿Base de usuarios escribible?"}
+    Escritura -- Sí --> Accion{"¿Qué querés hacer?"}
+    Escritura -- No --> Lectura["Mostrar listado y motivo<br/>Deshabilitar acciones de escritura"]
+    Lectura --> Historia
+    Lectura --> Fin
+    Accion -- "Ver historial" --> Historia(["Leer historial web y AppHub<br/>Mostrar estado vacío si corresponde"])
+    Accion -- Salir --> Fin(["Cerrar administración de usuarios"])
+    Accion -- "Elegir usuario o dar de alta" --> Operacion{"¿Alta local o ficha existente?"}
+    Operacion -- Alta --> Alta["Nombre, usuario, contraseña dos veces,<br/>rol y permisos · nace activo y sin correo ni Oid"]
+    Operacion -- Ficha --> Ficha["Elegir usuario · editar nombre y estado"]
+    Ficha --> Rol{"¿Tiene OidMicrosoft o Correo?"}
+    Rol -- Sí --> Fijo["Rol de sólo lectura · se cambia en AppHub"]
+    Rol -- No --> Editable["Rol editable con las protecciones del Admin"]
+    Fijo --> Permisos
+    Editable --> Permisos
+    Permisos{"¿Rol Admin?"} -- Sí --> Implicitos["Todos los permisos implícitos<br/>Panel deshabilitado · conservar permisos guardados"]
+    Permisos -- No --> Catalogo["Tildar permisos locales por módulo"]
+    Implicitos --> Intento
+    Catalogo --> Intento
+    Intento{"¿Editar ficha o blanquear contraseña?"} -- Ficha --> Validar
+    Intento -- Contraseña --> Microsoft{"¿Tiene OidMicrosoft o hash igual a !?"}
+    Microsoft -- Sí --> SinClave["Sin acción de contraseña · ingresa por AppHub"]
+    SinClave --> Intento
+    Microsoft -- No --> Clave["Ingresar la nueva contraseña dos veces"]
+    Alta --> Validar
+    Clave --> Validar
+    Validar{"¿Cancelar, guardar o corregir?"} -- Cancelar --> Pantalla
+    Validar -- "Campos inválidos" --> Error["Mostrar errores y permitir corregir"]
+    Error --> Validar
+    Validar -- Guardar --> Tx["Abrir transacción y comprobar el estado actual"]
+    Tx --> Propio{"¿El Admin intenta bajarse el rol<br/>o desactivarse?"}
+    Propio -- Sí --> Auto["Bloquear · autoprotección"]
+    Propio -- No --> Ultimo{"¿Quedaría sin Admin activo?"}
+    Ultimo -- Sí --> Bloqueo["Bloquear · último Admin activo<br/>También si otro Admin guardó primero"]
+    Ultimo -- No --> Persistir["Escribir cambios y una fila de auditoría<br/>por acción · sin contraseñas ni hashes"]
+    Persistir --> Commit{"¿Se confirmó la transacción?"}
+    Commit -- No --> Revertir["Revertir cambios y auditoría<br/>Mostrar el motivo"]
+    Auto --> Revertir
+    Bloqueo --> Revertir
+    Revertir --> Pantalla
+    Commit -- Sí --> Revocar{"¿Cambió rol, permisos o estado?"}
+    Revocar -- Sí --> Sesion["Revocar sesiones abiertas del usuario"]
+    Sesion -- "Sesión de AppHub" --> Hub["Próximo pedido · releer la base y volver a firmar"]
+    Sesion -- "Sesión local" --> Vencio["La sesión venció. Volvé a ingresar."]
+    Sesion --> Cierre["Guardado confirmado"]
+    Revocar -- No --> Cierre
+    Cierre --> Pantalla
+    classDef bloqueo fill:#fde7e3,stroke:#a2392a,color:#5c2118;
+    classDef aviso fill:#fff1d7,stroke:#9c6920,color:#4d3410;
+    class Denegado,Inactivo,SinAdmin,Auto,Bloqueo,Revertir bloqueo;
+    class Portal,Lectura,SinClave,Error aviso;
