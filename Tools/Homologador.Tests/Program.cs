@@ -82,7 +82,9 @@ internal static class Program
                 Check(hoja.Cell(3, 1).DataType == XLDataType.DateTime && hoja.Cell(3, 1).GetDateTime() == Desde, "Fecha real");
                 Check(hoja.Cell(3, 1).Style.DateFormat.Format == "dd/mm/yyyy", "Formato de fecha");
                 // Fecha: 07/10/2026 - TAREA: 00074 - Linea: 1 - Excel debe recibir los mismos valores absolutos de la consulta, manteniendo celdas numéricas.
-                Check(hoja.Cell(3, 4).DataType == XLDataType.Number && hoja.Cell(3, 4).GetDouble() == 1234567.89, "Débito absoluto real");
+                // Fecha: 07/12/2026 - TAREA: 00264 - Linea: 1 - Misma causa que en Tools/AgrupadorWeb.Tests/ExcelTests.cs: desde la 00191 el exportador
+                // manda las columnas de débito en negativo, a propósito. La prueba seguía esperando el valor absoluto.
+                Check(hoja.Cell(3, 4).DataType == XLDataType.Number && hoja.Cell(3, 4).GetDouble() == -1234567.89, "Débito en negativo (desde la 00191)");
                 Check(hoja.Cell(3, 5).DataType == XLDataType.Number && hoja.Cell(3, 5).GetDouble() == 1234.56, "Crédito absoluto real");
                 Check(hoja.Cell(3, 4).Style.NumberFormat.Format == "#,##0.00", "Miles y decimales");
                 Check(hoja.Cell(3, 8).DataType == XLDataType.Text && hoja.Cell(3, 8).GetString() == "00123", "Cuenta con ceros iniciales");

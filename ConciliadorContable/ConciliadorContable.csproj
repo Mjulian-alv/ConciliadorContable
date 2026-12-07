@@ -24,7 +24,10 @@
        queda con Password=DEFINIR. appSettings file="secrets.config" lo resuelve
        relativo al directorio de salida, por eso hay que copiarlo. -->
   <ItemGroup>
-    <None Include="secrets.config" Condition="Exists('secrets.config')" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Fecha: 07/12/2026 - TAREA: 00264 - Linea: 1 - CopyToPublishDirectory="Never": al compilar sí va a la carpeta de salida (hace falta para trabajar y depurar),
+         pero el publish NO lo lleva. En la 1.0.0 (TAREA 00252) el publish copiaba el secrets.config de esta máquina y hubo que sacarlo a mano del paquete; con esto
+         no puede volver a pasar. El equipo que instala completa su propio secrets.config a partir de secrets.config.example. -->
+    <None Include="secrets.config" Condition="Exists('secrets.config')" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="Never" />
     <None Include="secrets.config.example" CopyToOutputDirectory="Never" />
   </ItemGroup>
 

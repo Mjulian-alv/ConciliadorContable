@@ -1777,3 +1777,57 @@ del merge (misma 1 con error preexistente). **Pusheada a `origin/main` el 07/12/
 que se subía no llevara secretos: el repo es público. Rama `feature/00263` borrada, y también `codex/arca-web`, que ya estaba
 mergeada desde hacía tiempo. **Sin publicar** (no se generó el paquete de `output/`, y la versión sigue siendo la 1.0.0: hay que
 subirla a 1.1.0 cuando se publique, porque esto es funcionalidad nueva).
+
+---
+
+## TAREA 00264 — 07/12/2026 — Publicación 1.1.0
+
+### Lo que se pidió
+
+> Sí, publicá
+
+Un solo ítem: publicar lo que entró con la 00263. Sin diseño previo: no hay circuito ni pantalla nueva.
+Rama `feature/00264`, desde `main` (`8b1e9cf`).
+
+### Lo que se ejecutó
+
+- Línea 1 — **versión 1.1.0** en `Directory.Build.props`, la única fuente. MENOR y no PARCHE porque la 00263 agrega
+  funcionalidad. Los cinco ensamblados publicados (web, escritorio, `Conciliador.Comun`, `ArcaCliente`, `AgrupadorConceptos`)
+  dicen 1.1.0. Tabla de versiones actualizada en `docs/Versiones.md`.
+- Línea 1 — **`docs/sql/Actualizacion_1.1.0.sql`**, idempotente. La 1.1.0 **no cambia el esquema de SQL Server**: lo que agrega
+  vive en el SQLite de usuarios y su tabla `UsuariosAuditoria` la crea la propia web al escribir, así que el script sólo registra
+  la versión (hace falta nada más si el usuario SQL no puede escribir en `dbo`). **Probado en LocalDB en tres escenarios**: tres
+  corridas seguidas dejan una sola fila; sobre una base en 1.0.0 agrega la 1.1.0; sobre una base ya en 1.2.0 no la baja.
+  No lleva `:ON ERROR EXIT` a propósito, para que corra también en SSMS: si el `CREATE TABLE` fallara, el `INSERT` falla igual
+  porque la tabla no existiría, así que no puede quedar una versión registrada sin la tabla.
+- Línea 1 — **cerrada la trampa del `secrets.config`**: en la 1.0.0 (TAREA 00252) el `publish` del escritorio copiaba el
+  `secrets.config` de esta máquina y hubo que sacarlo a mano del paquete. Ahora el `csproj` lo marca `CopyToPublishDirectory="Never"`
+  (al compilar sí se copia, que hace falta para trabajar). Verificado: el archivo existe en esta máquina, **no** está en lo publicado
+  ni en los `.rar`, y los `.config` del paquete vienen con `Password=DEFINIR`.
+- Línea 1 — **paquetes en `output/`** (fuera de git): `ConciliadorContable-1.1.0-web.rar` (27,6 MB) y
+  `ConciliadorContable-1.1.0-escritorio.rar` (65,7 MB), cada uno con `LEEME-1.1.0.txt` y `Actualizacion_1.1.0.sql` adentro.
+  El LEEME dice lo que hay que hacer al instalar y cómo verificar que quedó la 1.1.0; el original versionado está en
+  `docs/publicacion/LEEME-1.1.0.txt` y se copia a `output/` al armar los paquetes, igual que el script de base.
+- Línea 1 — **prueba de humo sobre lo publicado**, con la web publicada corriendo en Production contra una base descartable de
+  LocalDB: `api/version` devuelve `{"version":"1.1.0","base":"1.1.0","alDia":true}` (o sea que además creó el esquema y registró la
+  versión sola), `app.css` 200, la pantalla de ingreso 200 y con «Versión 1.1.0», y `/usuarios` anónimo redirige al login. La base
+  y la carpeta de la prueba se borraron después.
+- Línea 1 — **dos pruebas que estaban en rojo desde la 00191, corregidas**: `Tools/AgrupadorWeb.Tests/ExcelTests.cs` y
+  `Tools/Homologador.Tests/Program.cs` esperaban el débito en positivo. La 00191 cambió **a mano** `TablaExcelExporter` para
+  exportar las columnas de débito en negativo (así débitos y créditos se restan al sumar en Excel) y no actualizó las pruebas.
+  El exportador hace lo que se pidió; las viejas eran las pruebas. No es un bug de esta publicación: se corrige el signo esperado
+  para que un rojo futuro signifique algo. **Esto explica la falla que las entradas de la 00252 y la 00263 anotaban como
+  «previa y ajena»**: era esto.
+- Pruebas: `Tools/AgrupadorWeb.Tests` **109 correctas, 0 con error**; `Tools/ArcaWeb.Tests` **50 correctas**;
+  `Tools/AsientosEstudio.Tests` **170 correctas, 0 con error y 29 saltadas** (necesitan `ASIENTOS_MUESTRAS`, la carpeta con los
+  Excel contables reales, que no está registrada en ningún lado de este repo); `Tools/FechasBancarias.Tests` **todas correctas**;
+  `Tools/Homologador.Tests` **15 correctas** con `CONCILIACION_SKIP_LEGACY_UI=1`. Las dos últimas suites necesitan instancias de
+  LocalDB propias (`FechasBancarias00083` y `ArcaWeb00064`) que en esta máquina no existían y se crearon con `sqllocaldb create`.
+
+**Queda rojo, ajeno y anterior:** el smoke de la ventana vieja del Homologador («Ventana consulta sólo por botón e invalida
+resultados al cambiar filtros») espera 7 filas en la grilla y la consulta devuelve 6. Es el «smoke legado que cuelga» que la 00076
+separó del resto; no se había podido ver nunca porque la prueba del signo del débito abortaba la corrida antes. No se tocó: nada
+que ver con esta publicación.
+
+**No probado:** la 1.1.0 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
+(compila y publica; no se corrió la ventana), y la instalación de los `.rar` en un equipo limpio.

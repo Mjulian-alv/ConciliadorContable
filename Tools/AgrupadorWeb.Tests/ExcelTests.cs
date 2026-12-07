@@ -24,7 +24,10 @@ static class ExcelTests
             Check(hoja.Cell(2, 4).GetString() == "Débitos" && hoja.Cell(2, 9).GetString() == "Perfil", "Encabezados");
             Check(hoja.Cell(3, 1).DataType == XLDataType.DateTime && hoja.Cell(3, 1).GetDateTime() == new DateTime(2026, 9, 1) && hoja.Cell(3, 1).Style.DateFormat.Format == "dd/mm/yyyy", "Fecha real con formato");
             Check(hoja.Cell(3, 5).DataType == XLDataType.Number && hoja.Cell(3, 5).GetDouble() == 58049.41 && hoja.Cell(3, 5).Style.NumberFormat.Format == "#,##0.00", "Crédito numérico con miles y decimales");
-            Check(hoja.Cell(4, 4).GetDouble() == 5000000 && hoja.Cell(4, 5).IsEmpty(), "Débito numérico y crédito nulo en blanco");
+            // Fecha: 07/12/2026 - TAREA: 00264 - Linea: 1 - La prueba esperaba el débito en positivo y quedó en rojo desde la 00191, que cambió a mano
+            // TablaExcelExporter para exportar las columnas de débito en negativo (así débitos y créditos se restan al sumar en Excel) sin actualizarla.
+            // El exportador hace lo que se pidió; la que estaba vieja era la prueba. Se corrige el signo esperado para que un rojo futuro signifique algo.
+            Check(hoja.Cell(4, 4).GetDouble() == -5000000 && hoja.Cell(4, 5).IsEmpty(), "Débito numérico (negativo desde la 00191) y crédito nulo en blanco");
             Check(hoja.Cell(3, 8).DataType == XLDataType.Text && hoja.Cell(3, 8).GetString() == "00123", "Cuenta con ceros iniciales como texto");
         });
         test("Excel: los bytes y el archivo en disco contienen lo mismo", () =>

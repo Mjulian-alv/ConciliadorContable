@@ -1,0 +1,49 @@
+CONCILIADOR CONTABLE 1.1.0 - 07/12/2026
+=======================================
+
+Paquetes
+--------
+  ConciliadorContable-1.1.0-web.rar .......... la web (Conciliador.Web), la que se entra por AppHub
+  ConciliadorContable-1.1.0-escritorio.rar ... el escritorio (WinForms)
+  Actualizacion_1.1.0.sql .................... script de base (ver abajo: casi nunca hace falta)
+
+Qué trae la 1.1.0
+-----------------
+  Administración de usuarios y permisos DENTRO de la web: pantalla «Usuarios» (listado con filtro,
+  permisos por módulo, alta de usuario local, blanqueo de contraseña, activar/desactivar) e historial
+  de quién cambió qué. Antes esto sólo se podía hacer desde el escritorio.
+
+  El rol de administrador lo trae AppHub en el token y se sincroniza en cada ingreso.
+
+Al instalar la web, dos cosas obligatorias
+------------------------------------------
+  1) EN APPHUB: la app «conciliador» tiene que tener IdentidadIncluirRol: true.
+     Sin eso el token no trae el rol y el administrador sigue saliendo de
+     AppHub__AdministradoresIniciales, que sólo se aplica al crear el usuario.
+
+  2) PERMISO DE ESCRITURA sobre el archivo de usuarios (Web__UsersDatabasePath, conciliador.db)
+     Y SOBRE SU CARPETA. SQLite en modo WAL también escribe conciliador.db-wal y -shm.
+     Sin escritura, el ingreso por AppHub falla con «AppHub no pudo confirmar tu identidad» y la
+     pantalla de usuarios avisa que está en sólo lectura y no deja guardar.
+
+  El resto de la configuración de la web no cambió: ConnectionStrings__Arca, Web__UsersDatabasePath,
+  AppHub__ClaveCompartida, AppHub__Aplicacion, ASPNETCORE_ENVIRONMENT=Production y HTTPS.
+
+Base de datos
+-------------
+  La 1.1.0 NO cambia el esquema de SQL Server. Lo que agrega vive en el SQLite de usuarios, y su
+  tabla de historial la crea la propia web la primera vez que escribe.
+  Actualizacion_1.1.0.sql sólo deja registrada la versión, y hace falta nada más si el usuario SQL
+  con el que corre la aplicación no puede escribir en dbo: en ese caso la aplicación avisa en el
+  ingreso y en api/version con el nombre del script. Es idempotente: se puede correr más de una vez.
+
+Escritorio
+----------
+  Antes de usarlo hay que completar secrets.config a partir de secrets.config.example: el paquete
+  NO lleva contraseñas (los .config vienen con Password=DEFINIR).
+
+Cómo verificar que quedó la 1.1.0
+---------------------------------
+  Web:        GET api/version  ->  {"version":"1.1.0","base":"1.1.0","alDia":true}
+              y «Versión 1.1.0» en la pantalla de ingreso.
+  Escritorio: la versión figura en la pantalla de ingreso.
