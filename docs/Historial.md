@@ -1770,5 +1770,8 @@ configuración de servidor, no de este repo).
 
 **No probado:** nada contra AppHub real ni contra un token con `role` emitido por AppHub (las pruebas firman el token con
 la misma clave, que es lo que valida la web); la pantalla no se abrió en el navegador; base de usuarios productiva; dos
-administradores reales guardando a la vez (el conflicto está probado por código, no con dos navegadores). No se mergeó ni
-se pusheó.
+administradores reales guardando a la vez (el conflicto está probado por código, no con dos navegadores).
+
+**Mergeada a `main` el 07/12/2026** (merge `5523b3f`, `--no-ff`), con las 108 pruebas corriendo de nuevo sobre `main` después
+del merge (misma 1 con error preexistente). **Sin pushear, sin publicar y la rama `feature/00263` sigue viva**: según la
+convención, una rama está cerrada cuando además está pusheada.
