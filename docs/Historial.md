@@ -1673,3 +1673,102 @@ Rama `feature/00252-publicacion-y-sin-disco-d`, desde `main` (`c91f525`).
 
 **No probado:** la versión contra la base productiva `alvesu` (sólo LocalDB), el escritorio abierto (compila y publica; no se corrió la ventana de ingreso), ni la instalación de los `.rar` en un equipo limpio.
 Quedan sin cambiar a propósito los `D:` que aparecen en esta misma entrada para describir la tarea.
+
+---
+
+## TAREA 00263 — 07/12/2026 — Usuarios y permisos en Conciliador.Web
+
+### Lo que se pidió
+
+> en el conciliador contable no tengo para asignar los permisos a los usuarios
+>
+> perdon me falto. en el web conectado por apphub
+
+Y después, al comparar con las otras apps del portal:
+
+> va a funcionar como ofertas y recursoshumanos que trae el usuario de apphub no?
+
+Numerado y confirmado en 10 ítems (el 10 se agregó después de esa comparación):
+
+> 1. Pantalla «Usuarios» en Conciliador.Web, con listado: nombre, usuario, correo, rol, estado y cantidad de permisos. Marca visible para los que entraron por Microsoft y todavía no tienen permisos.
+> 2. Filtro del listado: por texto (nombre, usuario o correo) y un tilde «sólo los que no tienen permisos».
+> 3. Editar un usuario: nombre visible y rol (Usuario / Admin).
+> 4. Tildar permisos por módulo, con el catálogo de `Permisos.cs`. Con rol Admin los permisos quedan implícitos y el panel se deshabilita, igual que en el escritorio.
+> 5. Activar / desactivar un usuario.
+> 6. Alta de usuario local, con usuario y contraseña (para los que no entran por AppHub).
+> 7. Blanquear la contraseña de un usuario local.
+> 8. Acceso desde el menú lateral y tarjeta de inicio, con el permiso que lo habilita.
+> 9. Registro de quién cambió rol o permisos, cuándo y qué cambió.
+> 10. El rol de administrador lo trae AppHub en el token (claim `role`) y se sincroniza en cada ingreso, como en RecursosHumanos.
+
+Diseño previo en `docs/Diseño/00263-usuarios-permisos/` (guía `usuarios-permisos.md` con 17 reglas, flujograma y 14 maquetas).
+Rama `feature/00263`, desde `main` (`2a29874`).
+
+### El problema de fondo
+
+La web sólo **leía** los permisos. El circuito de AppHub (TAREA 00140) daba de alta al que entraba con su cuenta de
+Microsoft con `Rol='Usuario'` y `PermisosJson='[]'`: **entraba bien y no veía nada**, y desde la web no había forma de
+habilitarlo. La única salida era abrir el escritorio (`FormAdminUsuarios`) apuntando al mismo `conciliador.db`, o editar
+el SQLite a mano — inservible para una web que se usa desde el portal. Y el rol se resolvía con una lista local de
+correos (`AppHub:AdministradoresIniciales`) **sólo al crear el usuario**, así que a quien ya había entrado una vez como
+`Usuario` había que destrabarlo desde el escritorio. El ítem 10 cierra esa diferencia con RecursosHumanos.
+
+### Lo que se ejecutó
+
+- **Ítems 1–7 · `Conciliador.Web/Data/AdministracionUsuarios.cs` (nuevo)**: listar (incluidos los desactivados, distinguiendo
+  AppHub de locales), guardar nombre/rol/activo/permisos, alta local y cambio de contraseña, todo en transacciones
+  explícitas y parametrizado. Hash SHA-256 **igual al del escritorio** (`AuthService.HashPassword`): cambiarlo dejaría a
+  los usuarios sin poder entrar al escritorio. Permisos validados contra `Permisos.Todos` (lo que llega del navegador no
+  se cree). `MotivoSoloLectura()` detecta la base no escribible con `BEGIN IMMEDIATE` y la pantalla deshabilita las
+  acciones en vez de fallar al guardar.
+- **Ítems 1–7 · `Components/Pages/Usuarios/Usuarios.razor` (nueva)**: listado con filtro de texto y tilde «sólo los que no
+  tienen permisos», ficha al lado, permisos tildables por módulo (deshabilitados con rol Admin, que los tiene todos), y
+  diálogos de alta y de blanqueo. Autoprotección: nadie se quita a sí mismo el rol ni se desactiva, y el único
+  administrador activo no puede quedar sin rol.
+- **Ítem 9 · historial**: tabla `UsuariosAuditoria` (la asegura el propio camino de escritura, no la pantalla) con una fila
+  por cosa que cambió, y `Components/Pages/Usuarios/HistorialUsuarios.razor` para leerla. Las filas que deja la
+  sincronización de AppHub quedan con `Quien = AppHub`.
+- **Ítem 10 · el rol lo manda AppHub**: `TokenAppHub` lee el claim `role` (`admin`/`user`; un valor raro se trata como
+  ausente y **no** rechaza el token), `IdentidadAppHub` lo pasa a `UserStorage.IngresarMicrosoftAsync` y ahí se sincroniza
+  **sólo el rol** en cada ingreso — nunca `Activo`, nunca los permisos, nunca la contraseña. Sin el claim no se cambia
+  nada y sigue valiendo la lista local. El alta automática desde AppHub toma el rol del token y queda en el historial.
+- **Ítem 10 · acceso pendiente**: `Inicio.razor` explica a quien entró por AppHub y no tiene permisos que el acceso está
+  pendiente, con el botón para volver al menú de AppHub, en vez de dejarlo mirando un inicio vacío.
+- **Ítem 8 · menú y tarjeta**: módulo `ADMINISTRACIÓN` en `MenuPrincipal`, visible en el menú lateral y en el inicio sólo
+  con rol Admin. El permiso que lo habilita es `Permisos.SoloAdmin`, que **no es tildable**: `Permisos.Tiene` exige el rol,
+  así que tener ese texto en `PermisosJson` (editable desde el escritorio o a mano en el SQLite) no alcanza.
+- **Cambios de acceso cortan sesiones**: `SessionRegistry.RevocarUsuario` (el menú y el inicio se arman con los claims de
+  la cookie, así que sin esto el afectado seguiría viendo lo de antes). Nunca la del propio actor. Una sesión de AppHub se
+  rehace sola en el pedido siguiente, con los permisos nuevos.
+- **Revisión de Codex ronda 1** (`docs/Revisiones/00263-review-1.md`): 5 hallazgos, **3 de control de acceso de severidad
+  alta**, los 5 corregidos. (1) Una cookie de AppHub válida conservaba el rol Admin hasta ocho horas: ahora el rol de la
+  cookie se compara con el del token y la sesión se rehace. (2) Un guardado sobre una ficha vieja devolvía permisos ya
+  revocados: `UsuarioAdmin.Version` se compara **dentro** de la transacción y la revocación la decide la transacción, no la
+  pantalla. (3) La regla del rol de sólo lectura se decidía con la ficha: ahora con la base. (4) La autorización del actor
+  podía envejecer entre autorizar y escribir: `ValidarActor` dentro de toda transacción de escritura. (5) La pantalla rompía
+  en una base anterior a las columnas de AppHub: el `SELECT` se arma según el esquema. Sin ronda 2: no quedaron hallazgos
+  de bug ni de seguridad pendientes.
+- **Documentación de despliegue** (`docs/ArcaWeb.md`): `Web__UsersDatabasePath` necesita **permiso de escritura** sobre el
+  archivo y su carpeta (WAL escribe `-wal` y `-shm`) — antes decía «accesible en modo lectura», que ya no alcanza —, y el
+  ítem 10 necesita `IdentidadIncluirRol: true` para la app `conciliador` en la configuración de AppHub.
+- Pruebas: `Tools/AgrupadorWeb.Tests` **108 correctas y 1 con error**, la de export Excel de la 00191, **previa y ajena**
+  (falla igual en un worktree de `main` limpio). 18 pruebas nuevas, 4 de ellas de regresión de los hallazgos de Codex.
+
+### Para desplegar
+
+1. **En AppHub**: `IdentidadIncluirRol: true` para la app `conciliador`. Sin eso el ítem 10 no funciona y el rol sigue
+   resolviéndose con `AppHub:AdministradoresIniciales`.
+2. **En el servidor de la web**: permiso de escritura para el usuario del servicio sobre `conciliador.db` **y su carpeta**.
+
+### Fuera de alcance, a propósito
+
+El hash de contraseñas sigue siendo SHA-256 sin salt (lo comparte el escritorio; cambiarlo lo rompería — queda anotado
+como deuda); el usuario semilla `admin`/`admin123` de `DatabaseHelper.InitializeDatabase`, cuya contraseña está en el
+código de un repo público, es del escritorio y de otra tarea; no se agregan permisos al catálogo ni se toca
+`Usuario.TodosLosModulos`; no se administran usuarios en SQL Server; y no se toca AppHub (el punto 1 de arriba es
+configuración de servidor, no de este repo).
+
+**No probado:** nada contra AppHub real ni contra un token con `role` emitido por AppHub (las pruebas firman el token con
+la misma clave, que es lo que valida la web); la pantalla no se abrió en el navegador; base de usuarios productiva; dos
+administradores reales guardando a la vez (el conflicto está probado por código, no con dos navegadores). No se mergeó ni
+se pusheó.

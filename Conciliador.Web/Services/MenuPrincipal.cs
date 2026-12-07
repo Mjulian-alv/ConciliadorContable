@@ -13,6 +13,8 @@ public static class MenuPrincipal
     public const string ModAgrupador = "AGRUPADOR DE CONCEPTOS";
     // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7,8 - Módulo nuevo: asientos para el estudio contable.
     public const string ModAsientos = "ASIENTOS PARA EL ESTUDIO";
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - Módulo nuevo: administración de usuarios y permisos, sólo para rol Admin.
+    public const string ModAdmin = "ADMINISTRACIÓN";
     public static readonly IReadOnlyList<Acceso> Accesos = new Acceso[]
     {
         new(ModArca, "arca-comprobantes", "⇄", "Comprobantes", "Conciliá los comprobantes de ARCA contra el sistema por perfil y CUIT.", "/arca/comprobantes", "ArcaOffline", true),
@@ -30,6 +32,9 @@ public static class MenuPrincipal
         new(ModAsientos, "asi-generar", "⇪", "Generar asientos", "Cargá la planilla del área contable, revisá las alertas y generá el TXT para Holistor Contable.", "/asientos/generar", "AsientosGenerar", true, true),
         new(ModAsientos, "asi-historial", "☰", "Historial de generaciones", "Qué se generó, cuándo, por quién y con qué alertas.", "/asientos/historial", "AsientosGenerar", true, true),
         new(ModAsientos, "asi-config", "⚙", "Configuración", "Carpeta de destino, codificación, formato de fecha y numeración del TXT.", "/asientos/configuracion", "AsientosConfig", true, true),
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - Sólo rol Admin (Permisos.SoloAdmin, que no es un permiso tildable). RequiereBase: en demostración no hay base de usuarios.
+        new(ModAdmin, "admin-usuarios", "▤", "Usuarios", "Quién entra al Conciliador y qué puede hacer cada uno.", "/usuarios", Permisos.SoloAdmin, true, true),
+        new(ModAdmin, "admin-usuarios-historial", "☰", "Historial de usuarios", "Quién cambió permisos, cuándo y sobre quién.", "/usuarios/historial", Permisos.SoloAdmin, true, true, false),
     };
     public static IEnumerable<Acceso> Visibles(ClaimsPrincipal usuario) => Accesos.Where(a => Permisos.Tiene(usuario, a.Permiso));
     public static EstadoAcceso Estado(Acceso acceso, ClaimsPrincipal usuario, bool demostracion)

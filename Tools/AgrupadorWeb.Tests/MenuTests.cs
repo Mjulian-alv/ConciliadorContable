@@ -56,7 +56,11 @@ static class MenuTests
             foreach (var a in MenuPrincipal.Accesos.Where(a => a.Implementado)) Check(rutas.Contains(a.Ruta), "Falta la pantalla " + a.Ruta);
             Check(rutas.Contains("/"), "Falta el inicio");
             Check(rutas.Contains("/perfiles"), "La URL vieja /perfiles debe seguir funcionando");
-            foreach (var a in MenuPrincipal.Accesos) Check(Permisos.Arca.Concat(Permisos.Agrupador).Concat(Permisos.Asientos).Contains(a.Permiso), "Permiso desconocido " + a.Permiso); // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Se suman los permisos de asientos
+            // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - Se suman los permisos de asientos
+            // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - La administración de usuarios se habilita con SoloAdmin, que es el rol y no un permiso del catálogo.
+            foreach (var a in MenuPrincipal.Accesos) Check(Permisos.Todos.Contains(a.Permiso) || a.Permiso == Permisos.SoloAdmin, "Permiso desconocido " + a.Permiso);
+            // Un acceso de administración no puede quedar colgado de un permiso tildable: sería dar la pantalla de usuarios sin ser Admin.
+            foreach (var a in MenuPrincipal.Accesos.Where(a => a.Modulo == MenuPrincipal.ModAdmin)) Check(a.Permiso == Permisos.SoloAdmin, "El acceso de administración " + a.Clave + " tiene que exigir el rol Admin");
             Check(MenuPrincipal.Accesos.Select(a => a.Clave).Distinct().Count() == MenuPrincipal.Accesos.Count, "Claves repetidas");
         });
         test("Menú lateral: sólo lo implementado y permitido; en demostración no aparece lo que requiere base", () =>

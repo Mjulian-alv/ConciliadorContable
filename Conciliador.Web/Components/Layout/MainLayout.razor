@@ -8,7 +8,8 @@
 @* Fecha: 24/10/2026 - TAREA: 00125 - Linea: 4 - Enlace relativo al <base href> para que la app funcione bajo una subruta (PathBase) detrás del Concentrador. La ruta del catálogo (MenuPrincipal) sigue siendo absoluta: es la identidad de la sección. *@
 <a href="./" class="brand"><span class="brand-mark">C</span><span>Conciliador<small>CONTABLE</small></span></a>
 <div class="nav-caption">INICIO</div><nav><NavLink href="" Match="NavLinkMatch.All"><span>⌂</span> Inicio</NavLink></nav>
-@foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador,MenuPrincipal.ModAsientos})
+@* Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - El módulo de administración va al final del menú lateral. *@
+@foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador,MenuPrincipal.ModAsientos,MenuPrincipal.ModAdmin})
 {
     var accesos=lateral.Where(a=>a.Modulo==modulo).ToList();
     if(accesos.Count==0)continue;
@@ -41,6 +42,7 @@
         var ruta="/"+Navigation.ToBaseRelativePath(Navigation.Uri).Split('?','#')[0].TrimEnd('/');
         var acceso=MenuPrincipal.Accesos.FirstOrDefault(a=>a.Ruta==ruta);
         // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 7 - El módulo de asientos también nombra su sección.
-        seccion=acceso==null?null:(acceso.Modulo==MenuPrincipal.ModArca?"ARCA":acceso.Modulo==MenuPrincipal.ModAsientos?"Asientos para el estudio":"Agrupador")+" / "+acceso.Titulo;
+        // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - La administración también nombra su sección en la barra de arriba.
+        seccion=acceso==null?null:(acceso.Modulo==MenuPrincipal.ModArca?"ARCA":acceso.Modulo==MenuPrincipal.ModAsientos?"Asientos para el estudio":acceso.Modulo==MenuPrincipal.ModAdmin?"Administración":"Agrupador")+" / "+acceso.Titulo;
     }
 }

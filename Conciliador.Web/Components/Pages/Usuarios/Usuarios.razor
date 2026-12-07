@@ -1,0 +1,237 @@
+@page "/usuarios"
+@attribute [Authorize(Policy = Permisos.SoloAdmin)]
+@inject AdministracionUsuarios Admin
+@inject AccessGuard Access
+@inject SessionRegistry Sesiones
+@inject AuthenticationStateProvider Autenticacion
+@* Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1,2,3,4,5,6,7 - Listado con ficha al costado (maquetas 01-usuarios, 02-ficha-*, 03-nuevo, 04-contrasena). AppHub identifica a la persona; el Conciliador administra sus permisos. *@
+<PageTitle>Usuarios · Conciliador Contable</PageTitle>
+<div class="page-heading">
+    <div><p class="eyebrow">ADMINISTRACIÓN</p><h1>Usuarios</h1><p>AppHub identifica a la persona. El Conciliador administra sus permisos.</p></div>
+    <span class="actions"><a class="button" href="usuarios/historial">Ver historial</a><button class="primary" disabled="@(soloLectura!=null||ocupado)" @onclick="AbrirAlta">Nuevo usuario</button></span>
+</div>
+@if(soloLectura!=null){<div class="notice error" role="alert"><strong>La base de usuarios no se puede escribir.</strong><br /><strong>Causa:</strong> @soloLectura<br /><strong>Arreglo:</strong> dale permiso de escritura al servicio sobre el archivo y su carpeta (WAL necesita escribir también <code>-wal</code> y <code>-shm</code>). Mientras tanto se puede consultar, pero no guardar.</div>}
+@if(error!=null){<div class="notice error" role="alert">@error</div>}
+@if(aviso!=null){<div class="notice" role="status">✓ @aviso</div>}
+@if(!cargado){<p class="muted">Cargando…</p>}
+else
+{
+    <div class="usuarios-layout">
+        <section class="panel">
+            <h2>Listado de usuarios</h2>
+            <label>Buscar por nombre, usuario o correo<input placeholder="Buscá un usuario" @bind="busqueda" @bind:event="oninput" /></label>
+            <label class="check" style="margin-top:14px"><input type="checkbox" @bind="soloSinPermisos" /> Sólo los que no tienen permisos</label>
+            @if(Filtrados.Count==0){<p class="muted empty" style="padding:30px 0">Ningún usuario coincide con el filtro.</p>}
+            else
+            {
+                <div class="table-wrap" style="margin-top:16px"><table>
+                    <thead><tr><th>Nombre</th><th>Usuario</th><th>Correo</th><th>Rol</th><th>Estado</th><th>Permisos</th></tr></thead>
+                    <tbody>
+                    @foreach(var u in Filtrados)
+                    {
+                        <tr class="@(elegido?.Id==u.Id?"usuario-elegido":null)" style="cursor:pointer" @onclick="()=>Elegir(u)">
+                            <td><strong>@u.Nombre</strong>@if(Pendiente(u)){<div><span class="badge warn">Acceso pendiente</span></div>}</td>
+                            <td>@u.Username</td><td>@(u.Correo.Length==0?"—":u.Correo)</td><td>@u.Rol</td>
+                            <td><span class="badge @(u.Activo?"ok":"neutral")">@(u.Activo?"Activo":"Inactivo")</span></td>
+                            <td>@(u.EsAdmin?$"{Permisos.Todos.Length} · todos":u.Permisos.Count.ToString())</td>
+                        </tr>
+                    }
+                    </tbody></table></div>
+            }
+        </section>
+        <section class="panel">
+            @if(elegido==null){<h2>Permisos</h2><p class="muted">Elegí un usuario del listado. Los que entran por AppHub empiezan sin permisos.</p>}
+            else
+            {
+                <h2>@elegido.Nombre</h2>
+                <p class="muted" style="margin-top:-2px">@elegido.Username@(elegido.Correo.Length>0?" · "+elegido.Correo:"")</p>
+                <div class="grid2">
+                    <label>Nombre visible<input class="@(error!=null&&string.IsNullOrWhiteSpace(nombre)?"err":"")" maxlength="80" @bind="nombre" /></label>
+                    @* Regla 4: a quien AppHub reconoce le sincroniza el rol en cada ingreso, así que acá no se edita. *@
+                    @if(elegido.RolLoManejaAppHub)
+                    {
+                        <label>Rol<input value="@rol" readonly /><small>El rol se cambia en AppHub.</small></label>
+                    }
+                    else
+                    {
+                        <label>Rol<select @bind="rol" disabled="@(BloquearBajaDeRol)"><option value="Usuario">Usuario</option><option value="Admin">Admin</option></select>@if(BloquearBajaDeRol){<small>Es el único administrador activo: no se puede bajar de rol.</small>}</label>
+                    }
+                </div>
+                <label class="check" style="margin-top:14px"><input type="checkbox" @bind="activo" disabled="@BloquearDesactivar" /> Usuario activo</label>
+                @if(BloquearDesactivar){<small>@(EsElActor?"No podés desactivarte a vos mismo.":"Es el único administrador activo: no se puede desactivar.")</small>}
+
+                <h3 style="margin-top:22px">Permisos por módulo</h3>
+                @if(elegido.EsAdmin){<p class="muted">Rol Admin: tiene todos los permisos. Los tildes se conservan por si vuelve a Usuario.</p>}
+                <div class="grid3">
+                    @foreach(var (titulo,claves) in Modulos)
+                    {
+                        <fieldset><h4 style="margin:0 0 10px;font-size:13px">@titulo</h4>
+                        @foreach(var clave in claves)
+                        {
+                            <label class="check" style="margin-bottom:7px"><input type="checkbox" disabled="@(rol=="Admin")" checked="@permisos.Contains(clave)" @onchange="e=>Tildar(clave,e)" /> @Permisos.Nombres[clave]</label>
+                        }
+                        </fieldset>
+                    }
+                </div>
+                <div class="form-footer" style="gap:10px">
+                    @if(!elegido.AdmiteContrasena){<span class="muted" style="margin-right:auto;align-self:center;font-size:12px">Este usuario ingresa por AppHub.</span>}
+                    else{<button style="margin-right:auto" disabled="@(soloLectura!=null||ocupado)" @onclick="AbrirContrasena">Blanquear contraseña</button>}
+                    <button disabled="@ocupado" @onclick="()=>Elegir(elegido)">Descartar cambios</button>
+                    <button class="primary" disabled="@(soloLectura!=null||ocupado)" @onclick="Guardar">Guardar cambios</button>
+                </div>
+            }
+        </section>
+    </div>
+}
+@if(dialogo!=Dialogo.Ninguno)
+{
+    <div class="backdrop"><div class="modal" role="dialog" aria-modal="true">
+        @if(dialogo==Dialogo.Alta)
+        {
+            <h2>Nuevo usuario</h2><p class="sub">Para quien no entra por AppHub. Con usuario y contraseña puede entrar también al escritorio.</p>
+            @if(errorDialogo!=null){<div class="notice error" role="alert">@errorDialogo</div>}
+            <div class="grid2">
+                <label>Usuario<input @bind="nuevoUsuario" maxlength="32" /><small>De 3 a 32 caracteres: letras, números, punto, guion y guion bajo.</small></label>
+                <label>Nombre visible<input @bind="nuevoNombre" maxlength="80" /></label>
+                <label>Contraseña<input type="password" @bind="nuevaClave" /><small>Mínimo @AdministracionUsuarios.ClaveMinima caracteres.</small></label>
+                <label>Repetir contraseña<input type="password" @bind="nuevaClave2" /></label>
+                <label>Rol<select @bind="nuevoRol"><option value="Usuario">Usuario</option><option value="Admin">Admin</option></select></label>
+            </div>
+            <div class="foot"><button disabled="@ocupado" @onclick="Cerrar">Cancelar</button><button class="primary" disabled="@ocupado" @onclick="CrearUsuario">Crear usuario</button></div>
+        }
+        else
+        {
+            <h2>Blanquear contraseña</h2><p class="sub">@elegido?.Nombre (@elegido?.Username). La contraseña anterior deja de servir, también en el escritorio.</p>
+            @if(errorDialogo!=null){<div class="notice error" role="alert">@errorDialogo</div>}
+            <div class="grid2">
+                <label>Contraseña nueva<input type="password" @bind="nuevaClave" /><small>Mínimo @AdministracionUsuarios.ClaveMinima caracteres.</small></label>
+                <label>Repetir contraseña<input type="password" @bind="nuevaClave2" /></label>
+            </div>
+            <div class="foot"><button disabled="@ocupado" @onclick="Cerrar">Cancelar</button><button class="primary" disabled="@ocupado" @onclick="GuardarContrasena">Cambiar contraseña</button></div>
+        }
+    </div></div>
+}
+@code {
+    enum Dialogo { Ninguno, Alta, Contrasena }
+
+    static readonly (string Titulo,string[] Claves)[] Modulos =
+    {
+        ("ARCA Cliente", Permisos.Arca),
+        ("Agrupador de Conceptos", Permisos.Agrupador),
+        ("Asientos para el estudio", Permisos.Asientos),
+    };
+
+    List<UsuarioAdmin> usuarios=new();
+    UsuarioAdmin? elegido;
+    HashSet<string> permisos=new();
+    string nombre="",rol="Usuario",busqueda="",actor="";
+    bool activo,cargado,ocupado,soloSinPermisos;
+    string? error,aviso,soloLectura,errorDialogo;
+    Dialogo dialogo=Dialogo.Ninguno;
+    string nuevoUsuario="",nuevoNombre="",nuevaClave="",nuevaClave2="",nuevoRol="Usuario";
+
+    List<UsuarioAdmin> Filtrados => usuarios.Where(u=>
+        (!soloSinPermisos||Pendiente(u)) &&
+        (busqueda.Trim().Length==0||u.Nombre.Contains(busqueda.Trim(),StringComparison.OrdinalIgnoreCase)||u.Username.Contains(busqueda.Trim(),StringComparison.OrdinalIgnoreCase)||u.Correo.Contains(busqueda.Trim(),StringComparison.OrdinalIgnoreCase))).ToList();
+
+    // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1,2 - «Acceso pendiente»: entró pero todavía no puede hacer nada. Es lo que hay que buscar en esta pantalla.
+    static bool Pendiente(UsuarioAdmin u)=>!u.EsAdmin&&u.Permisos.Count==0;
+
+    bool EsElActor=>elegido!=null&&string.Equals(elegido.Username,actor,StringComparison.OrdinalIgnoreCase);
+    // Regla 7: el único administrador activo no puede bajar de rol ni desactivarse, y nadie se lo hace a sí mismo. El control bloqueado no reemplaza a la validación de la transacción: la de adentro es la que manda.
+    bool UnicoAdminActivo=>elegido!=null&&elegido.EsAdmin&&elegido.Activo&&!usuarios.Any(u=>u.Id!=elegido.Id&&u.Rol=="Admin"&&u.Activo);
+    bool BloquearBajaDeRol=>elegido!=null&&elegido.EsAdmin&&(EsElActor||UnicoAdminActivo);
+    bool BloquearDesactivar=>elegido!=null&&(EsElActor||UnicoAdminActivo);
+
+    protected override async Task OnInitializedAsync()
+    {
+        actor=(await Autenticacion.GetAuthenticationStateAsync()).User.Identity?.Name??"";
+        await Recargar();
+        cargado=true;
+    }
+
+    async Task Recargar()
+    {
+        try
+        {
+            soloLectura=await Admin.MotivoSoloLectura();
+            usuarios=await Admin.Listar();
+            if(elegido!=null)
+            {
+                var actualizado=usuarios.FirstOrDefault(u=>u.Id==elegido.Id);
+                if(actualizado==null)elegido=null;else Elegir(actualizado);
+            }
+        }
+        catch(Exception ex){error=ex.Message;}
+    }
+
+    void Elegir(UsuarioAdmin? u)
+    {
+        elegido=u;error=null;aviso=null;
+        if(u==null)return;
+        nombre=u.Nombre;rol=u.Rol;activo=u.Activo;permisos=new(u.Permisos);
+    }
+
+    void Tildar(string clave,ChangeEventArgs e){if(e.Value is true)permisos.Add(clave);else permisos.Remove(clave);}
+
+    async Task Guardar()
+    {
+        if(elegido==null||ocupado)return;
+        ocupado=true;error=null;aviso=null;
+        try
+        {
+            var quien=await Access.RequireUser(Permisos.SoloAdmin);
+            // Regla 4: si lo maneja AppHub no se manda rol, así no se pisa lo que sincroniza el token.
+            var rolAEnviar=elegido.RolLoManejaAppHub?null:rol;
+            // Fecha: 07/12/2026 - TAREA: 00263 - Linea: 3,4,5 - Revisión 1 de Codex (hallazgo 2): se manda la versión que tenía la ficha al cargarse; si otro administrador se adelantó, el guardado se rechaza en vez de pisarlo. Y quién decide si hay que cortar sesiones es la transacción, no esta ficha, que puede estar vieja.
+            var r=await Admin.Guardar(quien,elegido.Id,elegido.Version,nombre,rolAEnviar,activo,permisos);
+            var afectado=r.Usuario;
+            // Nunca la sesión propia: cambiarse el nombre no debería echarte.
+            var cortadas=r.CambioAcceso&&!string.Equals(afectado,quien,StringComparison.OrdinalIgnoreCase)?Sesiones.RevocarUsuario(afectado):0;
+            // Recargar vuelve a elegir al usuario y limpia los mensajes, así que el aviso se pone después.
+            await Recargar();
+            aviso="Cambios guardados."+(cortadas>0?$" Se cerraron {cortadas} sesión(es) de {afectado}: vuelve a entrar con los permisos nuevos.":"");
+        }
+        catch(Exception ex){error=ex.Message;}
+        finally{ocupado=false;}
+    }
+
+    void AbrirAlta(){dialogo=Dialogo.Alta;errorDialogo=null;nuevoUsuario="";nuevoNombre="";nuevaClave="";nuevaClave2="";nuevoRol="Usuario";}
+    void AbrirContrasena(){dialogo=Dialogo.Contrasena;errorDialogo=null;nuevaClave="";nuevaClave2="";}
+    void Cerrar(){dialogo=Dialogo.Ninguno;errorDialogo=null;nuevaClave="";nuevaClave2="";}
+
+    async Task CrearUsuario()
+    {
+        if(ocupado)return;
+        ocupado=true;errorDialogo=null;
+        try
+        {
+            var quien=await Access.RequireUser(Permisos.SoloAdmin);
+            var id=await Admin.Crear(quien,nuevoUsuario,nuevoNombre,nuevaClave,nuevaClave2,nuevoRol,Array.Empty<string>());
+            Cerrar();
+            await Recargar();
+            Elegir(usuarios.FirstOrDefault(u=>u.Id==id));
+            aviso="Usuario creado. Tildale los permisos y guardá.";
+        }
+        catch(Exception ex){errorDialogo=ex.Message;}
+        finally{ocupado=false;}
+    }
+
+    async Task GuardarContrasena()
+    {
+        if(elegido==null||ocupado)return;
+        ocupado=true;errorDialogo=null;
+        try
+        {
+            var quien=await Access.RequireUser(Permisos.SoloAdmin);
+            var afectado=await Admin.CambiarContrasena(quien,elegido.Id,nuevaClave,nuevaClave2);
+            Cerrar();
+            // La contraseña vieja dejó de servir: las sesiones abiertas con ella se cortan, salvo la propia.
+            if(!string.Equals(afectado,quien,StringComparison.OrdinalIgnoreCase))Sesiones.RevocarUsuario(afectado);
+            await Recargar();
+            aviso="Contraseña cambiada.";
+        }
+        catch(Exception ex){errorDialogo=ex.Message;}
+        finally{ocupado=false;}
+    }
+}

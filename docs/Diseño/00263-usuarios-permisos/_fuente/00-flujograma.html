@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="es-AR"><head><meta charset="utf-8"><title>Flujograma · Usuarios y permisos</title>
+<style>
+body{margin:0;background:#f3f5f7;color:#153445;font:16px "Segoe UI",sans-serif}
+main{padding:28px;width:max-content;min-width:100%;box-sizing:border-box}
+h1{margin:0 0 18px;font-size:26px}
+#diagram{margin:0;background:white;border:1px solid #dce3e7;border-radius:9px;padding:20px}
+#diagram svg{display:block;margin:auto}
+</style></head><body><main><h1>Usuarios y permisos · Conciliador Contable</h1><div id="diagram"></div></main>
+<pre id="source" hidden>%% Fecha: 07/12/2026 - TAREA: 00263 - Linea: 1 - El ingreso de AppHub y la edición web tienen alcances distintos.
+flowchart TD
+    Inicio([&quot;Ingreso al Conciliador&quot;]) --&gt; Via{&quot;¿Ingreso por AppHub?&quot;}
+    Via -- Sí --&gt; Token[&quot;Validar token e identificar a la persona&quot;]
+    Token --&gt; Valido{&quot;¿Token válido?&quot;}
+    Valido -- No --&gt; Denegado([&quot;Ingreso rechazado&quot;])
+    Valido -- Sí --&gt; Claim{&quot;¿Trae role?&quot;}
+    Claim -- &quot;admin / user&quot; --&gt; Candidato[&quot;Rol del token: admin → Admin; user → Usuario&quot;]
+    Candidato --&gt; Cambio{&quot;¿Usuario existente con cambio de rol?&quot;}
+    Cambio -- Sí --&gt; Sync[&quot;Actualizar sólo Rol y auditar RolAppHub&lt;br/&gt;Quien = AppHub, antes → después&quot;]
+    Cambio -- No --&gt; AltaHub[&quot;Si es nuevo, darlo de alta con el rol del token&lt;br/&gt;y sin permisos asignados&quot;]
+    Claim -- No --&gt; Respaldo[&quot;Conservar el rol existente&lt;br/&gt;Si es nuevo, aplicar AdministradoresIniciales&quot;]
+    Sync --&gt; Activo
+    AltaHub --&gt; Activo
+    Respaldo --&gt; Activo
+    Activo{&quot;¿Usuario activo?&lt;br/&gt;La sincronización conserva Activo&quot;} -- No --&gt; Inactivo([&quot;Ingreso bloqueado · sigue desactivado&quot;])
+    Activo -- Sí --&gt; Pendiente{&quot;¿Sin rol Admin y sin permisos?&quot;}
+    Pendiente -- Sí --&gt; Portal([&quot;Acceso pendiente · volver al menú de AppHub&quot;])
+    Pendiente -- No --&gt; Home[&quot;Inicio y menú lateral según rol y permisos&quot;]
+    Via -- No --&gt; Local[&quot;Ingreso local con credenciales&quot;]
+    Local -- &quot;Credenciales válidas y usuario activo&quot; --&gt; Home
+    Local -- &quot;Ingreso rechazado&quot; --&gt; Denegado
+    Home --&gt; Demo{&quot;¿Modo demostración?&quot;}
+    Demo -- Sí --&gt; SinBase([&quot;Usuarios no disponible&quot;])
+    Demo -- No --&gt; Admin{&quot;¿Rol Admin?&quot;}
+    Admin -- No --&gt; SinAdmin([&quot;Sin acceso a Usuarios ni a su historial&quot;])
+    Admin -- Sí --&gt; Pantalla[&quot;Abrir Usuarios desde el menú o la tarjeta&lt;br/&gt;Listar y filtrar usuarios activos e inactivos&quot;]
+    Pantalla --&gt; Escritura{&quot;¿Base de usuarios escribible?&quot;}
+    Escritura -- Sí --&gt; Accion{&quot;¿Qué querés hacer?&quot;}
+    Escritura -- No --&gt; Lectura[&quot;Mostrar listado y motivo&lt;br/&gt;Deshabilitar acciones de escritura&quot;]
+    Lectura --&gt; Historia
+    Lectura --&gt; Fin
+    Accion -- &quot;Ver historial&quot; --&gt; Historia([&quot;Leer historial web y AppHub&lt;br/&gt;Mostrar estado vacío si corresponde&quot;])
+    Accion -- Salir --&gt; Fin([&quot;Cerrar administración de usuarios&quot;])
+    Accion -- &quot;Elegir usuario o dar de alta&quot; --&gt; Operacion{&quot;¿Alta local o ficha existente?&quot;}
+    Operacion -- Alta --&gt; Alta[&quot;Nombre, usuario, contraseña dos veces,&lt;br/&gt;rol y permisos · nace activo y sin correo ni Oid&quot;]
+    Operacion -- Ficha --&gt; Ficha[&quot;Elegir usuario · editar nombre y estado&quot;]
+    Ficha --&gt; Rol{&quot;¿Tiene OidMicrosoft o Correo?&quot;}
+    Rol -- Sí --&gt; Fijo[&quot;Rol de sólo lectura · se cambia en AppHub&quot;]
+    Rol -- No --&gt; Editable[&quot;Rol editable con las protecciones del Admin&quot;]
+    Fijo --&gt; Permisos
+    Editable --&gt; Permisos
+    Permisos{&quot;¿Rol Admin?&quot;} -- Sí --&gt; Implicitos[&quot;Todos los permisos implícitos&lt;br/&gt;Panel deshabilitado · conservar permisos guardados&quot;]
+    Permisos -- No --&gt; Catalogo[&quot;Tildar permisos locales por módulo&quot;]
+    Implicitos --&gt; Intento
+    Catalogo --&gt; Intento
+    Intento{&quot;¿Editar ficha o blanquear contraseña?&quot;} -- Ficha --&gt; Validar
+    Intento -- Contraseña --&gt; Microsoft{&quot;¿Tiene OidMicrosoft o hash igual a !?&quot;}
+    Microsoft -- Sí --&gt; SinClave[&quot;Sin acción de contraseña · ingresa por AppHub&quot;]
+    SinClave --&gt; Intento
+    Microsoft -- No --&gt; Clave[&quot;Ingresar la nueva contraseña dos veces&quot;]
+    Alta --&gt; Validar
+    Clave --&gt; Validar
+    Validar{&quot;¿Cancelar, guardar o corregir?&quot;} -- Cancelar --&gt; Pantalla
+    Validar -- &quot;Campos inválidos&quot; --&gt; Error[&quot;Mostrar errores y permitir corregir&quot;]
+    Error --&gt; Validar
+    Validar -- Guardar --&gt; Tx[&quot;Abrir transacción y comprobar el estado actual&quot;]
+    Tx --&gt; Propio{&quot;¿El Admin intenta bajarse el rol&lt;br/&gt;o desactivarse?&quot;}
+    Propio -- Sí --&gt; Auto[&quot;Bloquear · autoprotección&quot;]
+    Propio -- No --&gt; Ultimo{&quot;¿Quedaría sin Admin activo?&quot;}
+    Ultimo -- Sí --&gt; Bloqueo[&quot;Bloquear · último Admin activo&lt;br/&gt;También si otro Admin guardó primero&quot;]
+    Ultimo -- No --&gt; Persistir[&quot;Escribir cambios y una fila de auditoría&lt;br/&gt;por acción · sin contraseñas ni hashes&quot;]
+    Persistir --&gt; Commit{&quot;¿Se confirmó la transacción?&quot;}
+    Commit -- No --&gt; Revertir[&quot;Revertir cambios y auditoría&lt;br/&gt;Mostrar el motivo&quot;]
+    Auto --&gt; Revertir
+    Bloqueo --&gt; Revertir
+    Revertir --&gt; Pantalla
+    Commit -- Sí --&gt; Revocar{&quot;¿Cambió rol, permisos o estado?&quot;}
+    Revocar -- Sí --&gt; Sesion[&quot;Revocar sesiones abiertas del usuario&quot;]
+    Sesion -- &quot;Sesión de AppHub&quot; --&gt; Hub[&quot;Próximo pedido · releer la base y volver a firmar&quot;]
+    Sesion -- &quot;Sesión local&quot; --&gt; Vencio[&quot;La sesión venció. Volvé a ingresar.&quot;]
+    Sesion --&gt; Cierre[&quot;Guardado confirmado&quot;]
+    Revocar -- No --&gt; Cierre
+    Cierre --&gt; Pantalla
+    classDef bloqueo fill:#fde7e3,stroke:#a2392a,color:#5c2118;
+    classDef aviso fill:#fff1d7,stroke:#9c6920,color:#4d3410;
+    class Denegado,Inactivo,SinAdmin,Auto,Bloqueo,Revertir bloqueo;
+    class Portal,Lectura,SinClave,Error aviso;</pre>
+<script>
+async function renderFlow() {
+  const engine = window.mermaid?.default || window.mermaid;
+  engine.initialize({startOnLoad:false,theme:"base",flowchart:{useMaxWidth:false,htmlLabels:true,curve:"basis"},
+    themeVariables:{fontFamily:"Segoe UI, Arial",fontSize:"16px",primaryColor:"#e6f2f0",primaryBorderColor:"#007e79",primaryTextColor:"#153445",lineColor:"#647786",secondaryColor:"#fff1d7",tertiaryColor:"#f3f5f7"}});
+  const result = await engine.render("usuarios-flow", document.querySelector("#source").textContent);
+  document.querySelector("#diagram").innerHTML = result.svg;
+  const main = document.querySelector("main");
+  document.body.dataset.measure = [main.scrollWidth, main.scrollHeight].join("x");
+}
+</script>
+<script src="file:///C:/Program%20Files/Microsoft%20SQL%20Server%20Management%20Studio%2022/Release/Common7/IDE/CommonExtensions/Microsoft/Markdown/Preview/Dependencies/mermaidJS/mermaid.min.js" onload="renderFlow()" onerror="const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js';script.onload=renderFlow;document.head.append(script)"></script>
+</body></html>
