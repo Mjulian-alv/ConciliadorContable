@@ -34,10 +34,67 @@ namespace AgrupadorConceptos.Services
             if (esCodigo)
                 return dicHomologacion.ContainsKey(valorABuscar) ? valorABuscar : null;
 
-            var match = dicHomologacion.FirstOrDefault(
-                d => valorABuscar.IndexOf(d.Key, StringComparison.OrdinalIgnoreCase) >= 0);
+            // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - La clave tiene que arrancar donde arranca una palabra
+            var match = dicHomologacion.FirstOrDefault(d => ContieneClave(valorABuscar, d.Key));
 
             return match.Key;
+        }
+
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - El "contiene" suelto homologaba por adentro de una palabra
+        // La regla «Iva» de GALICIA pegó dentro de «COOPERATIVA AGRICOLA MIXTA DE» y dejó un pago a proveedores
+        // como IVA 21. Con tres letras eso es cuestión de tiempo: cooperativa, iniciativa, privada, Rivadavia.
+        /// <summary>
+        /// True si la clave aparece en el texto **empezando donde empieza una palabra**: al principio del texto
+        /// o después de un carácter de otra clase (una letra no puede venir pegada a una clave que arranca con
+        /// letra, ni un dígito a una que arranca con dígito).
+        /// </summary>
+        /// <remarks>
+        /// El borde se exige sólo al principio, a propósito. Hay claves que son prefijo deliberado de lo que trae
+        /// el banco —SANTANDER tiene «Antoniaz», que resuelve «ANTONIAZZI»— y exigir borde también al final las
+        /// rompería. Y la clase tiene que cambiar, no alcanza con "no alfanumérico": SANTANDER pega la razón
+        /// social justo después del número de operación («…260428078american express arge…»), así que un dígito
+        /// antes de una clave que arranca con letra sigue siendo borde válido.
+        /// Una clave que arranca con separador (los CUIT de MACRO, «-30554188989») no tiene borde que exigir.
+        /// </remarks>
+        private static bool ContieneClave(string texto, string clave)
+        {
+            if (string.IsNullOrEmpty(clave)) return false;
+
+            char inicial = clave[0];
+            if (!char.IsLetterOrDigit(inicial))
+                return texto.IndexOf(clave, StringComparison.OrdinalIgnoreCase) >= 0;
+
+            for (int desde = 0; desde <= texto.Length - clave.Length; )
+            {
+                int i = texto.IndexOf(clave, desde, StringComparison.OrdinalIgnoreCase);
+                if (i < 0) return false;
+                if (!PegadaAlaClase(texto, i, inicial)) return true;
+                desde = i + 1;
+            }
+
+            return false;
+        }
+
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - Revisión 1, hallazgo 3: el acento descompuesto no abre un borde
+        // Mirar un solo carácter hacia atrás alcanzaba para «COOPERATIVA», pero no si el extracto trae el acento como
+        // marca combinante: en «COOPERATÍVA» el carácter anterior a «VA» es la tilde, que no es letra, y la clave
+        // entraba igual. Dos grafías que se ven iguales tienen que resolver igual, así que se saltean las marcas.
+        private static bool PegadaAlaClase(string texto, int i, char inicial)
+        {
+            int anterior = i - 1;
+            while (anterior >= 0 && EsMarcaCombinante(texto[anterior])) anterior--;
+
+            if (anterior < 0) return false;   // principio del texto: siempre es borde
+
+            return char.IsLetter(inicial) ? char.IsLetter(texto[anterior]) : char.IsDigit(texto[anterior]);
+        }
+
+        private static bool EsMarcaCombinante(char c)
+        {
+            var categoria = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c);
+            return categoria == System.Globalization.UnicodeCategory.NonSpacingMark
+                || categoria == System.Globalization.UnicodeCategory.SpacingCombiningMark
+                || categoria == System.Globalization.UnicodeCategory.EnclosingMark;
         }
 
         /// <summary>
@@ -76,7 +133,11 @@ namespace AgrupadorConceptos.Services
             string valorABuscar = mov.ConceptoOriginal;
 
             string homologado = Resolver(dicHomologacion, valorABuscar, esCodigo);
-            if (homologado == null) return false;
+            // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 1 - Revisión 1, hallazgo 2: una regla que apunta al sentinela no resuelve nada
+            // Nada impide crear un concepto estándar llamado igual que el sentinela. Si una regla apuntara ahí, escribirlo
+            // como concepto resuelto dejaría el movimiento con «Pendiente Homologar» en el final y hasta con una cuenta,
+            // que es justo lo que la importación evitaba a mano antes de unificarse con el matcher.
+            if (homologado == null || ConceptosBancarios.EstaPendiente(homologado)) return false;
 
             bool cambio = EscribirConcepto(mov, homologado);
 
