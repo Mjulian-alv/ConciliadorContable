@@ -25,6 +25,21 @@ static class ImportacionTests
         }
         var ms = new MemoryStream(); libro.SaveAs(ms); ms.Position = 0; return ms;
     }
+    // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 1 - Extracto con el concepto y la leyenda en columnas distintas (perfil GALICIA)
+    static MemoryStream ExtractoConLeyenda(params (DateTime Fecha, string Concepto, string Leyenda, decimal Monto)[] filas)
+    {
+        using var libro = new XLWorkbook(); var h = libro.AddWorksheet("Hoja1");
+        h.Cell(1, 1).Value = "Banco de prueba"; h.Cell(2, 1).Value = "Cuenta 123";
+        string[] cab = { "Fecha", "Concepto", "Leyenda", "Monto" };
+        for (int c = 0; c < cab.Length; c++) h.Cell(3, c + 1).Value = cab[c];
+        for (int i = 0; i < filas.Length; i++)
+        {
+            int r = 4 + i; var f = filas[i];
+            h.Cell(r, 1).Value = f.Fecha; h.Cell(r, 2).Value = f.Concepto; h.Cell(r, 3).Value = f.Leyenda; h.Cell(r, 4).Value = f.Monto;
+        }
+        var ms = new MemoryStream(); libro.SaveAs(ms); ms.Position = 0; return ms;
+    }
+
     public static void Run(Action<string, Action> test)
     {
         string maestra = Environment.GetEnvironmentVariable("AGRUPADOR_TEST_SQL") ?? @"Server=(localdb)\MSSQLLocalDB;Database=master;Integrated Security=true;TrustServerCertificate=true;Connect Timeout=20";
@@ -82,6 +97,34 @@ static class ImportacionTests
                 var h = ImportacionService.LeerEncabezados(Extracto(), ".xlsx", 3);
                 Check(h.SequenceEqual(new[] { "Fecha", "Concepto", "Debe", "Haber", "Monto" }), "Encabezados: " + string.Join("|", h));
                 try { ImportacionService.LeerEncabezados(Extracto(), ".xlsx", 50); throw new Exception("Aceptó una fila inexistente"); } catch (InvalidOperationException) { }
+            });
+
+            // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 1, 2 - La importación homologa por el concepto, no por la leyenda
+            // Reproduce el perfil GALICIA, donde las dos columnas apuntan a campos distintos: así entró el movimiento
+            // 167016 («Transf. A Proveedores» de COOPERATIVA AGRICOLA MIXTA DE) con el concepto IVA 21.
+            test("Importación: homologa por el concepto aunque el perfil tenga otra columna de descripción", () =>
+            {
+                int galicia = cn.QuerySingle<int>(@"INSERT bancos.PerfilesBanco(NombreBanco,ColumnaConcepto,ColumnaDescripcion,EsCodigo,FilaEncabezado,TipoImporte,ColumnaImporteUnico,ColumnaFecha)
+                    OUTPUT INSERTED.Id VALUES('Banco con leyenda','Concepto','Leyenda',0,3,1,'Monto','Fecha')");
+                int iva = cn.QuerySingle<int>("INSERT bancos.ConceptosEstandar(Nombre) OUTPUT INSERTED.Id VALUES('IVA 21')");
+                int prov = cn.QuerySingle<int>("INSERT bancos.ConceptosEstandar(Nombre) OUTPUT INSERTED.Id VALUES('PROVEEDORES')");
+                cn.Execute("INSERT bancos.HomologacionConceptos(IdPerfilBanco,ValorOriginal,IdConceptoEstandar) VALUES(@P,'Iva',@C)", new { P = galicia, C = iva });
+                cn.Execute("INSERT bancos.HomologacionConceptos(IdPerfilBanco,ValorOriginal,IdConceptoEstandar) VALUES(@P,'Transf. A Proveedores',@C)", new { P = galicia, C = prov });
+
+                var movs = ImportacionService.ImportarArchivo(ExtractoConLeyenda(
+                        (new DateTime(2026, 11, 5), "Transf. A Proveedores", "COOPERATIVA AGRICOLA MIXTA DE", -7970968.46m),
+                        (new DateTime(2026, 11, 5), "Iva", "", -210m),
+                        (new DateTime(2026, 11, 5), "Transf. A Terceros", "Iva Perez", -1000m)),
+                    "galicia.xlsx", Leer(galicia));
+
+                Check(movs.Count == 3, "Cantidad");
+                Check(movs[0].ConceptoEstandar == "PROVEEDORES", "La leyenda «COOPERATIVA» no puede homologar como IVA 21: " + movs[0].ConceptoEstandar);
+                Check(movs[0].ConceptoFinal == "PROVEEDORES", "ConceptoFinal sigue al estándar");
+                Check(movs[1].ConceptoEstandar == "IVA 21", "El concepto «Iva» sí homologa");
+                Check(movs[2].ConceptoEstandar == ConceptosBancarios.PendienteHomologar, "La importación ya no homologa por la leyenda: " + movs[2].ConceptoEstandar);
+                Check(movs[2].ConceptoFinal == "", "Sin match, el final queda vacío");
+                // El que quedó pendiente lo resuelve la pasada posterior, que mira el mismo campo.
+                Check(cn.QuerySingle<string>("SELECT ConceptoEstandar FROM bancos.MovimientosArchivo WHERE Id=@I", new { I = movs[0].Id }) == "PROVEEDORES", "Lo guardado coincide con lo resuelto");
             });
         }
         finally

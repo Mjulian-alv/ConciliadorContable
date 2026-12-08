@@ -34,11 +34,50 @@ namespace AgrupadorConceptos.Services
             if (esCodigo)
                 return dicHomologacion.ContainsKey(valorABuscar) ? valorABuscar : null;
 
-            var match = dicHomologacion.FirstOrDefault(
-                d => valorABuscar.IndexOf(d.Key, StringComparison.OrdinalIgnoreCase) >= 0);
+            // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - La clave tiene que arrancar donde arranca una palabra
+            var match = dicHomologacion.FirstOrDefault(d => ContieneClave(valorABuscar, d.Key));
 
             return match.Key;
         }
+
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - El "contiene" suelto homologaba por adentro de una palabra
+        // La regla «Iva» de GALICIA pegó dentro de «COOPERATIVA AGRICOLA MIXTA DE» y dejó un pago a proveedores
+        // como IVA 21. Con tres letras eso es cuestión de tiempo: cooperativa, iniciativa, privada, Rivadavia.
+        /// <summary>
+        /// True si la clave aparece en el texto **empezando donde empieza una palabra**: al principio del texto
+        /// o después de un carácter de otra clase (una letra no puede venir pegada a una clave que arranca con
+        /// letra, ni un dígito a una que arranca con dígito).
+        /// </summary>
+        /// <remarks>
+        /// El borde se exige sólo al principio, a propósito. Hay claves que son prefijo deliberado de lo que trae
+        /// el banco —SANTANDER tiene «Antoniaz», que resuelve «ANTONIAZZI»— y exigir borde también al final las
+        /// rompería. Y la clase tiene que cambiar, no alcanza con "no alfanumérico": SANTANDER pega la razón
+        /// social justo después del número de operación («…260428078american express arge…»), así que un dígito
+        /// antes de una clave que arranca con letra sigue siendo borde válido.
+        /// Una clave que arranca con separador (los CUIT de MACRO, «-30554188989») no tiene borde que exigir.
+        /// </remarks>
+        private static bool ContieneClave(string texto, string clave)
+        {
+            if (string.IsNullOrEmpty(clave)) return false;
+
+            char inicial = clave[0];
+            if (!char.IsLetterOrDigit(inicial))
+                return texto.IndexOf(clave, StringComparison.OrdinalIgnoreCase) >= 0;
+
+            for (int desde = 0; desde <= texto.Length - clave.Length; )
+            {
+                int i = texto.IndexOf(clave, desde, StringComparison.OrdinalIgnoreCase);
+                if (i < 0) return false;
+                if (i == 0 || !MismaClase(texto[i - 1], inicial)) return true;
+                desde = i + 1;
+            }
+
+            return false;
+        }
+
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - Letra pegada a letra y dígito pegado a dígito no son borde
+        private static bool MismaClase(char anterior, char inicial) =>
+            char.IsLetter(inicial) ? char.IsLetter(anterior) : char.IsDigit(anterior);
 
         /// <summary>
         /// Devuelve el concepto estándar homologado, o null si no hay match.

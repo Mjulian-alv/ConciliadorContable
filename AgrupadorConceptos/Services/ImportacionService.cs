@@ -170,27 +170,30 @@ namespace AgrupadorConceptos.Services
                     creditos = haber;
                 }
 
-                string valorABuscar = perfil.EsCodigo ? concepto : descripcion;
-                string conceptoEstandar =
-                    HomologacionMatcher.Resolver(dicHomologacion, valorABuscar, perfil.EsCodigo)
-                    ?? ConceptosBancarios.PendienteHomologar;
-
-                // Fecha: 05/09/2026 - TAREA: 00021 - Linea: 4 - Cuenta final por defecto del concepto
-                string cuentaFinal = conceptoEstandar != ConceptosBancarios.PendienteHomologar &&
-                                     cuentasPorConcepto.TryGetValue(conceptoEstandar, out string cta)
-                    ? cta : "";
-
-                movimientos.Add(new MovimientoProcesado
+                // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 1 - La importación homologa por ConceptoOriginal, igual que todo el resto
+                // Antes buscaba en la descripción cuando el perfil no era de código, mientras que la re-homologación,
+                // la re-aplicación y el cálculo de impacto buscan en ConceptoOriginal. Con las dos columnas apuntando
+                // a campos distintos (GALICIA: «Descripción» y «Leyendas Adicionales 1») la importación resolvía contra
+                // la razón social: «COOPERATIVA AGRICOLA MIXTA DE» cayó en la regla «Iva» y quedó como IVA 21. Peor que
+                // el error en sí: el movimiento salía NO pendiente, así que la pasada posterior —la que mira el campo
+                // correcto— ya no lo volvía a mirar nunca, y como el historial se escribe por trigger AFTER UPDATE,
+                // tampoco quedaba rastro de quién le había puesto ese concepto.
+                // Se homologa llamando al matcher sobre el movimiento ya armado, en vez de repetir acá las reglas de
+                // escritura: una sola implementación, que es lo que el matcher dice ser.
+                var mov = new MovimientoProcesado
                 {
                     ConceptoOriginal    = concepto,
                     DescripcionOriginal = descripcion,
                     Fecha               = fecha,
                     Debitos             = debitos,
                     Creditos            = creditos,
-                    ConceptoEstandar    = conceptoEstandar,
-                    ConceptoFinal       = conceptoEstandar == ConceptosBancarios.PendienteHomologar ? "" : conceptoEstandar,
-                    CuentaFinal         = cuentaFinal
-                });
+                    ConceptoEstandar    = ConceptosBancarios.PendienteHomologar,
+                    ConceptoFinal       = "",
+                    CuentaFinal         = ""
+                };
+                HomologacionMatcher.AplicarA(mov, perfil.EsCodigo, dicHomologacion, cuentasPorConcepto);
+
+                movimientos.Add(mov);
             }
 
             if (incidencias.Count > 0) throw new FechasImportacionException(incidencias);
