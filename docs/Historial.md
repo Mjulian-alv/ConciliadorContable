@@ -1912,4 +1912,11 @@ La precedencia entre reglas es `ORDER BY ValorOriginal DESC`, **alfabética, no 
 IVA 21. No se tocó: no estaba en el pedido y cambia el resultado de reglas existentes.
 
 **No probado:** la importación real de un extracto de GALICIA por la pantalla (las pruebas usan Excel armados en memoria contra
-LocalDB), y el escritorio abierto. **Sin mergear, sin pushear y sin correr el script.**
+LocalDB), y el escritorio abierto.
+
+**Mergeada a `main` el 08/12/2026** (merge `d9d3c68`), con revisión de secretos antes del merge: el repo es público. Pruebas
+corridas de nuevo sobre `main`: AgrupadorWeb 118/0, Homologador 15, ArcaWeb 50. **Sin pushear.**
+
+**El script se corrió sobre `alvesu` el 08/12/2026, 10:44.** El movimiento 167016 quedó en `PROVEEDORES` / `2.01.01.001`, igual
+que sus vecinos, y dejó sus dos filas de historial (`11096` y `11097`) con `Origen = 'Corrección 00265'`. Comprobado después:
+el archivo 151 ya **no tiene ningún movimiento sin historial**.
