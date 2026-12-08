@@ -68,16 +68,34 @@ namespace AgrupadorConceptos.Services
             {
                 int i = texto.IndexOf(clave, desde, StringComparison.OrdinalIgnoreCase);
                 if (i < 0) return false;
-                if (i == 0 || !MismaClase(texto[i - 1], inicial)) return true;
+                if (!PegadaAlaClase(texto, i, inicial)) return true;
                 desde = i + 1;
             }
 
             return false;
         }
 
-        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - Letra pegada a letra y dígito pegado a dígito no son borde
-        private static bool MismaClase(char anterior, char inicial) =>
-            char.IsLetter(inicial) ? char.IsLetter(anterior) : char.IsDigit(anterior);
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - Revisión 1, hallazgo 3: el acento descompuesto no abre un borde
+        // Mirar un solo carácter hacia atrás alcanzaba para «COOPERATIVA», pero no si el extracto trae el acento como
+        // marca combinante: en «COOPERATÍVA» el carácter anterior a «VA» es la tilde, que no es letra, y la clave
+        // entraba igual. Dos grafías que se ven iguales tienen que resolver igual, así que se saltean las marcas.
+        private static bool PegadaAlaClase(string texto, int i, char inicial)
+        {
+            int anterior = i - 1;
+            while (anterior >= 0 && EsMarcaCombinante(texto[anterior])) anterior--;
+
+            if (anterior < 0) return false;   // principio del texto: siempre es borde
+
+            return char.IsLetter(inicial) ? char.IsLetter(texto[anterior]) : char.IsDigit(texto[anterior]);
+        }
+
+        private static bool EsMarcaCombinante(char c)
+        {
+            var categoria = System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c);
+            return categoria == System.Globalization.UnicodeCategory.NonSpacingMark
+                || categoria == System.Globalization.UnicodeCategory.SpacingCombiningMark
+                || categoria == System.Globalization.UnicodeCategory.EnclosingMark;
+        }
 
         /// <summary>
         /// Devuelve el concepto estándar homologado, o null si no hay match.
@@ -115,7 +133,11 @@ namespace AgrupadorConceptos.Services
             string valorABuscar = mov.ConceptoOriginal;
 
             string homologado = Resolver(dicHomologacion, valorABuscar, esCodigo);
-            if (homologado == null) return false;
+            // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 1 - Revisión 1, hallazgo 2: una regla que apunta al sentinela no resuelve nada
+            // Nada impide crear un concepto estándar llamado igual que el sentinela. Si una regla apuntara ahí, escribirlo
+            // como concepto resuelto dejaría el movimiento con «Pendiente Homologar» en el final y hasta con una cuenta,
+            // que es justo lo que la importación evitaba a mano antes de unificarse con el matcher.
+            if (homologado == null || ConceptosBancarios.EstaPendiente(homologado)) return false;
 
             bool cambio = EscribirConcepto(mov, homologado);
 

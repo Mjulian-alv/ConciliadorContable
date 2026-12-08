@@ -56,6 +56,34 @@ static class HomologacionMatcherTests
             Check(HomologacionMatcher.Resolver(dic, "Pago 123-30554188989", false) == "PROVEEDORES", "Clave con guion adelante");
         });
 
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 2 - Revisión 1, hallazgo 3
+        test("Matcher: el acento descompuesto no abre un borde donde no lo hay", () =>
+        {
+            var dic = Dic(("VA", "IVA 21"));
+            Check(HomologacionMatcher.Resolver(dic, "COOPERATÍVA AGRICOLA", false) == null, "La tilde combinante dejó entrar la clave");
+            Check(HomologacionMatcher.Resolver(dic, "COOPERATÍVA AGRICOLA", false) == null, "La misma palabra con la letra compuesta");
+            Check(HomologacionMatcher.Resolver(dic, "Pago VA 100", false) == "IVA 21", "La clave separada sigue resolviendo");
+        });
+
+        // Fecha: 08/12/2026 - TAREA: 00265 - Linea: 1 - Revisión 1, hallazgo 2
+        test("Matcher: una regla que apunta al sentinela no cuenta como match", () =>
+        {
+            var mov = new AgrupadorConceptos.Models.MovimientoProcesado
+            {
+                ConceptoOriginal = "Transf. A Proveedores",
+                ConceptoEstandar = AgrupadorConceptos.Models.ConceptosBancarios.PendienteHomologar,
+                ConceptoFinal = "",
+                CuentaFinal = ""
+            };
+            var dic = Dic(("Transf. A Proveedores", AgrupadorConceptos.Models.ConceptosBancarios.PendienteHomologar));
+            var cuentas = new Dictionary<string, string> { [AgrupadorConceptos.Models.ConceptosBancarios.PendienteHomologar] = "9.99.99.999" };
+
+            Check(!HomologacionMatcher.AplicarA(mov, false, dic, cuentas), "No hay nada que escribir");
+            Check(mov.ConceptoEstandar == AgrupadorConceptos.Models.ConceptosBancarios.PendienteHomologar, "El estándar no cambia");
+            Check(mov.ConceptoFinal == "", "El final no se llena con el sentinela");
+            Check(mov.CuentaFinal == "", "Tampoco se le asigna cuenta");
+        });
+
         test("Matcher: el perfil de código sigue exigiendo igualdad exacta", () =>
         {
             var dic = Dic(("154", "COMISIONES"));

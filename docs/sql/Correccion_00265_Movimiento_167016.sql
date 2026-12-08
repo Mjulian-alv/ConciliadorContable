@@ -20,19 +20,29 @@ DECLARE @Id          INT           = 167016;
 DECLARE @Concepto    NVARCHAR(400) = N'PROVEEDORES';   -- el que resuelve la regla «Transf. A Proveedores»
 DECLARE @Cuenta      NVARCHAR(400) = N'2.01.01.001';   -- la cuenta de PROVEEDORES, igual que sus vecinos
 DECLARE @MalConcepto NVARCHAR(400) = N'IVA 21';
+DECLARE @MalCuenta   NVARCHAR(400) = N'2.01.04.005';
 
-IF NOT EXISTS (SELECT 1 FROM bancos.MovimientosArchivo
-               WHERE Id = @Id AND ConceptoEstandar = @MalConcepto AND ConceptoOriginal = N'Transf. A Proveedores')
-BEGIN
-    PRINT 'El movimiento 167016 no está en el estado que esta corrección arregla. No se tocó nada.';
-    RETURN;
-END
+-- Fecha: 08/12/2026 - TAREA: 00265 - Linea: 3 - Revisión 1, hallazgo 1: se exige el estado errado COMPLETO
+-- Si alguien ya tocó el ConceptoFinal o la cuenta a mano, esto no es el caso que vino a arreglar y no se pisa nada.
+-- La condición se repite en el WHERE del UPDATE y la transacción es SERIALIZABLE, así que entre el chequeo y la
+-- escritura no se puede colar otra corrección.
+SET TRANSACTION ISOLATION LEVEL SERIALIZABLE;
 
 -- El trigger del historial lee estas dos claves: sin ellas la fila quedaría como 'Desconocido'.
 EXEC sp_set_session_context @key = N'origen',  @value = N'Corrección 00265';
 EXEC sp_set_session_context @key = N'usuario', @value = N'Corrección 00265';
 
 BEGIN TRAN;
+
+    IF NOT EXISTS (SELECT 1 FROM bancos.MovimientosArchivo
+                   WHERE Id = @Id AND ConceptoOriginal = N'Transf. A Proveedores'
+                     AND ConceptoEstandar = @MalConcepto AND ConceptoFinal = @MalConcepto
+                     AND ISNULL(CuentaFinal, N'') = @MalCuenta)
+    BEGIN
+        ROLLBACK TRAN;
+        PRINT 'El movimiento 167016 no está en el estado que esta corrección arregla (¿ya se corrigió, o lo editaron a mano?). No se tocó nada.';
+        RETURN;
+    END
 
     -- Mismas protecciones que usa el UPDATE de la aplicación: archivo blindado y movimiento apareado.
     IF EXISTS (SELECT 1 FROM bancos.MovimientosArchivo m
@@ -57,7 +67,17 @@ BEGIN TRAN;
        SET ConceptoEstandar = @Concepto,
            ConceptoFinal    = @Concepto,
            CuentaFinal      = @Cuenta
-     WHERE Id = @Id;
+     WHERE Id = @Id
+       AND ConceptoEstandar = @MalConcepto
+       AND ConceptoFinal    = @MalConcepto
+       AND ISNULL(CuentaFinal, N'') = @MalCuenta;
+
+    IF @@ROWCOUNT <> 1
+    BEGIN
+        ROLLBACK TRAN;
+        RAISERROR('La corrección no escribió exactamente una fila: se deshizo.', 16, 1);
+        RETURN;
+    END
 
 COMMIT TRAN;
 
