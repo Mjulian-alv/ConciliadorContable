@@ -1834,3 +1834,82 @@ igual criterio que `v1.0.0`. Rama `feature/00264` borrada. Revisión de secretos
 
 **No probado:** la 1.1.0 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
 (compila y publica; no se corrió la ventana), y la instalación de los `.rar` en un equipo limpio.
+
+## TAREA 00265 — 08/12/2026 — La importación homologaba contra la descripción, y una clave de tres letras pegaba por adentro de una palabra
+
+**Pedido (textual):** «tengo un tema con una homologacion automatica. te paso las imagenes de la historia y de la tabla de
+movimientos. porque justamente falta ese unico registro en la historia» → tras el diagnóstico: «ok ahora si entendi es un tema de
+la importacion del archivo y no del homologador. corregilo».
+
+Numeración acordada en el chat (el pedido vino sin numerar): **1** la importación homologa por `ConceptoOriginal`, **2** el match
+de texto libre exige límite de palabra, **3** corregir el dato del movimiento 167016.
+
+Sin diseño previo: es corrección de bug, no cambia ninguna pantalla ni el circuito (ver «Cuándo no aplica» del CLAUDE.md global).
+
+### El síntoma y el diagnóstico
+
+El movimiento **167016** del archivo 151 (GALICIA, `11-2026.xlsx`) era el único de su bloque **sin ninguna fila en
+`bancos.MovimientosArchivoHistorial`**, y además tenía el concepto equivocado: «Transf. A Proveedores / COOPERATIVA AGRICOLA
+MIXTA DE» con `ConceptoEstandar = IVA 21` y cuenta `2.01.04.005`, mientras sus vecinos idénticos quedaban en PROVEEDORES.
+
+Son dos cosas encadenadas:
+
+1. `ImportacionService.Parsear` resolvía con `perfil.EsCodigo ? concepto : descripcion`, o sea **contra la descripción** en los
+   perfiles de texto libre, mientras `HomologacionMatcher.AplicarA`, `ReaplicarHomologacion` y `MovimientosDeLaMismaRegla`
+   resuelven contra **`ConceptoOriginal`**. En GALICIA las dos columnas apuntan a campos distintos («Descripción» y «Leyendas
+   Adicionales 1»), así que la importación homologaba contra la razón social.
+2. El match de texto libre era un `IndexOf` suelto, así que la regla **«Iva»** (tres letras, perfil GALICIA → IVA 21) pegó dentro
+   de «COOPERAT**IVA**».
+
+El movimiento salió del INSERT ya no pendiente, y la re-homologación sólo mira los pendientes: nunca lo volvió a tocar. Y como el
+historial se escribe con un trigger **AFTER UPDATE**, lo que se resuelve en la importación no deja rastro. De ahí el registro
+faltante. El vecino 167017 zafó por casualidad: «DANONE ARGENTINA SA» no tenía ninguna clave adentro, quedó pendiente, y lo
+resolvió bien la pasada posterior.
+
+**Alcance medido sobre la base:** de los 633 movimientos del archivo 151, **624** los resolvió la pasada automática, **8** siguen
+pendientes con el final escrito a mano, y **1** —el 167016— lo resolvió la importación. En toda la base hay **4 perfiles
+expuestos** (los que tienen las dos columnas distintas: BBVA, GALICIA, COMAFI, BICA cc, 36 archivos); los otros 11 perfiles de
+texto libre venían tapando el bug porque tienen las dos columnas apuntando al mismo campo. **Un único dato quedó mal.**
+
+### Lo ejecutado
+
+- **Ítem 1 — `AgrupadorConceptos/Services/ImportacionService.cs`:** la importación arma el movimiento como pendiente y llama a
+  `HomologacionMatcher.AplicarA`, en vez de repetir las reglas de escritura con otro campo de búsqueda. Una sola implementación
+  del algoritmo, que es lo que el matcher dice ser en su propio comentario.
+- **Ítem 2 — `AgrupadorConceptos/Services/HomologacionMatcher.cs`:** `ContieneClave` reemplaza al `IndexOf` suelto. La clave tiene
+  que **arrancar donde arranca una palabra**. Dos decisiones que no son obvias y que se tomaron mirando los datos:
+  - **El borde se exige sólo al principio.** Hay claves que son prefijo deliberado de lo que trae el banco: SANTANDER tiene
+    «Antoniaz», que resuelve «ANTONIAZZI». Exigir borde también al final la rompía.
+  - **El borde es un cambio de clase, no «un carácter no alfanumérico».** SANTANDER pega la razón social justo después del número
+    de operación («…260428078american express arge…», 599 movimientos): un dígito antes de una clave que arranca con letra sigue
+    siendo borde válido.
+  Verificado con una consulta sobre toda la base: **ningún movimiento existente pierde el match** que tiene hoy.
+- **Ítem 3 — `docs/sql/Correccion_00265_Movimiento_167016.sql`:** script idempotente para el único dato que quedó mal. Exige el
+  estado errado completo, respeta blindaje y apareamientos igual que el UPDATE de la aplicación, y fija el `SESSION_CONTEXT` para
+  que la corrección quede en el historial con `Origen = 'Corrección 00265'`. **No se corrió todavía.**
+
+### Pruebas
+
+`Tools/AgrupadorWeb.Tests/HomologacionMatcherTests.cs` (nuevo, 8 pruebas, sin base) y una prueba nueva en `ImportacionTests.cs`
+que reproduce el perfil GALICIA con las dos columnas distintas y comprueba que «COOPERATIVA» no homologa como IVA 21, que «Iva»
+sí, y que una clave que aparece sólo en la leyenda ya no homologa.
+
+**AgrupadorWeb 118 correctas / 0 con error** (9 nuevas), Homologador 15 con `CONCILIACION_SKIP_LEGACY_UI=1`, ArcaWeb 50,
+FechasBancarias todas. Solución completa: 10 proyectos, 0 errores. Sin cambio de esquema.
+
+### Revisión de Codex
+
+Una sola ronda, en `docs/Revisiones/00265-review-1.md`: veredicto `needs-attention` con tres hallazgos, **los tres corregidos**.
+El script podía pisar una edición manual y chequeaba fuera de la transacción (alta); al unificar la importación con el matcher se
+perdía la guarda contra una regla que apunte al sentinela «Pendiente Homologar» (media, la guarda quedó en `AplicarA`, así vale
+también para la re-homologación); y el borde miraba un solo carácter atrás, así que un acento combinante volvía a abrir el agujero
+(media). Sin hallazgos pendientes: no hubo ronda 2.
+
+### Queda anotado, fuera de alcance
+
+La precedencia entre reglas es `ORDER BY ValorOriginal DESC`, **alfabética, no por especificidad**. Hoy «Percep. Iva» le gana a
+«Iva» sólo porque la P va antes que la I; una regla que se llamara «Alic. Iva» perdería y toda la percepción se registraría como
+IVA 21. No se tocó: no estaba en el pedido y cambia el resultado de reglas existentes.
+
+**No probado:** la importación real de un extracto de GALICIA por la pantalla (las pruebas usan Excel armados en memoria contra
+LocalDB), y el escritorio abierto. **Sin mergear, sin pushear y sin correr el script.**
