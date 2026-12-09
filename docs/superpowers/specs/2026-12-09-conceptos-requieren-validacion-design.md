@@ -143,3 +143,9 @@ conceptos, trigger de conceptos, trigger de movimientos con `CuentaFinal`). El n
 Varios `.cs` del escritorio son ISO-8859/Windows-1252 (ver memoria del repo). Antes de editar
 `GestionConceptosEstandarForm` y `ConciliacionExternForm` hay que chequear `file <archivo>` y editar con herramientas
 que preserven los acentos.
+
+## Ajustes durante la implementación
+
+Ver «Ajustes durante la implementación» en `docs/Diseño/00268-conceptos-requieren-validacion/conceptos-requieren-validacion.md`. En particular, respecto de lo escrito arriba: un archivo
+blindado **rechaza** el cambio de concepto; el trigger de movimientos se reemplaza sólo si el instalado no nombra `CuentaFinal` (no `CREATE OR ALTER` en cada arranque); el historial de
+conceptos guarda el código de cuenta bajo el campo `CuentaContable`.
