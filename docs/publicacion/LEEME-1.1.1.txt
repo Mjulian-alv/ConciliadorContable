@@ -1,0 +1,68 @@
+CONCILIADOR CONTABLE 1.1.1 - 08/12/2026
+=======================================
+
+Paquetes
+--------
+  ConciliadorContable-1.1.1-web.rar .......... la web (Conciliador.Web), la que se entra por AppHub
+  ConciliadorContable-1.1.1-escritorio.rar ... el escritorio (WinForms)
+  Actualizacion_1.1.1.sql .................... script de base (ver abajo: casi nunca hace falta)
+
+Qué trae la 1.1.1
+-----------------
+  Corrección de la homologación automática al IMPORTAR un extracto. Son dos cosas:
+
+  1) La importación resolvía la regla contra la columna de DESCRIPCIÓN del perfil, mientras que
+     todo el resto del sistema (re-homologar, re-aplicar, calcular impacto) la resuelve contra la
+     columna de CONCEPTO. En los perfiles que tienen esas dos columnas apuntando a campos
+     distintos -- BBVA, GALICIA, COMAFI y BICA cc -- la importación homologaba contra la razón
+     social del tercero.
+
+  2) El texto de la regla se buscaba "en cualquier parte", así que una clave corta podía pegar por
+     adentro de una palabra. La regla «Iva» de GALICIA entró en «COOPERATIVA AGRICOLA MIXTA DE» y
+     dejó un pago a proveedores como IVA 21. Ahora la clave tiene que arrancar donde arranca una
+     palabra.
+
+  Por qué importaba: un movimiento homologado en la importación sale NO pendiente, así que la
+  pasada posterior de homologación -- la que miraba el campo correcto -- no lo volvía a revisar
+  nunca. Y como el historial del movimiento se escribe sólo cuando algo lo MODIFICA, un concepto
+  puesto en la importación no dejaba ninguna fila: el movimiento aparecía con el concepto
+  equivocado y sin nada en «Historial del movimiento» que explicara de dónde salió.
+
+  No cambia ninguna pantalla ni ningún circuito. Nada que aprender ni que configurar.
+
+Al instalar
+-----------
+  Nada especial. La configuración no cambió respecto de la 1.1.0:
+  web, ConnectionStrings__Arca, Web__UsersDatabasePath, AppHub__ClaveCompartida,
+  AppHub__Aplicacion, ASPNETCORE_ENVIRONMENT=Production y HTTPS; y en AppHub la app
+  «conciliador» con IdentidadIncluirRol: true y permiso de ESCRITURA sobre conciliador.db
+  y su carpeta (igual que en la 1.1.0; si ya está puesto, no se toca).
+
+Base de datos
+-------------
+  La 1.1.1 NO cambia el esquema de SQL Server: la corrección es de código.
+  Actualizacion_1.1.1.sql sólo deja registrada la versión, y hace falta nada más si el usuario SQL
+  con el que corre la aplicación no puede escribir en dbo: en ese caso la aplicación avisa en el
+  ingreso y en api/version con el nombre del script. Es idempotente: se puede correr más de una vez.
+
+OJO: los movimientos ya importados NO se arreglan solos
+--------------------------------------------------------
+  La 1.1.1 arregla la importación de acá en adelante. Un movimiento que ya entró con el concepto
+  equivocado sigue igual, y como no quedó pendiente, re-homologar tampoco lo toca.
+
+  En la base de producción (alvesu) se revisó toda la base y había UN solo caso, el movimiento
+  167016, ya corregido el 08/12/2026 con docs/sql/Correccion_00265_Movimiento_167016.sql.
+
+  En otra base, al pie de Actualizacion_1.1.1.sql hay una consulta comentada que lista los
+  candidatos a revisar. Sólo informa; no corrige nada.
+
+Escritorio
+----------
+  Antes de usarlo hay que completar secrets.config a partir de secrets.config.example: el paquete
+  NO lleva contraseñas (los .config vienen con Password=DEFINIR).
+
+Cómo verificar que quedó la 1.1.1
+---------------------------------
+  Web:        GET api/version  ->  {"version":"1.1.1","base":"1.1.1","alDia":true}
+              y «Versión 1.1.1» en la pantalla de ingreso.
+  Escritorio: la versión figura en la pantalla de ingreso.
