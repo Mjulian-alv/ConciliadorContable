@@ -137,6 +137,7 @@ namespace AgrupadorConceptos.Data
         {
             using var cn = DatabaseHelper.Open();
             return cn.Query<ConceptoEstandarListado>(@"
+                -- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - El listado trae la marca RequiereValidacion
                 SELECT c.Id, c.Nombre, c.IdCuentaContable, c.RequiereValidacion,
                        cc.Cuenta, cc.Descripcion AS DescripcionCuenta,
                        ISNULL(m.Movimientos, 0) AS Movimientos

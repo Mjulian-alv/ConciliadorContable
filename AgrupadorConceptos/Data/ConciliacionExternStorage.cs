@@ -191,9 +191,10 @@ namespace AgrupadorConceptos.Data
                     ConceptoFinal = @Concepto,
                     CuentaFinal   = CASE WHEN @Cuenta = N'' AND LTRIM(RTRIM(ISNULL(CuentaFinal, N''))) = N'' THEN CuentaFinal ELSE @Cuenta END
                 WHERE Id IN @Ids", new { Concepto = concepto.Nombre, Cuenta = cuenta, Ids = idsMovimientos }, tx);
-            tx.Commit();
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 5): los conceptos de la sesión se leen antes de confirmar, para que un JSON inválido no deje el cambio hecho con un mensaje de error
             var conceptosSesion = string.IsNullOrWhiteSpace(sesion.ConceptosJson)
                 ? new List<string>() : JsonSerializer.Deserialize<List<string>>(sesion.ConceptosJson) ?? new List<string>();
+            tx.Commit();
             return new ResultadoCambioConcepto
             {
                 Cambiados = cambiados, Concepto = concepto.Nombre, Cuenta = cuenta,

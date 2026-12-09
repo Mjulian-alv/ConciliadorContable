@@ -8,6 +8,7 @@
 -- No lleva «:ON ERROR EXIT» a propósito, para que se pueda correr también desde SSMS.
 -- Base: alvesu.
 
+-- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Columna de la marca «requiere validación»
 IF COL_LENGTH(N'bancos.ConceptosEstandar', N'RequiereValidacion') IS NULL
     ALTER TABLE bancos.ConceptosEstandar ADD RequiereValidacion BIT NOT NULL
         CONSTRAINT DF_ConceptosEstandar_RequiereValidacion DEFAULT 0;
@@ -75,6 +76,13 @@ END
 GO
 
 -- Registra la 1.2.0 salvo que la base ya esté en esa versión o en una posterior (se compara por número, no por texto).
-IF NOT EXISTS (SELECT 1 FROM dbo.VersionSistema WHERE Mayor > 1 OR (Mayor = 1 AND Menor >= 2))
+-- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 4): sólo registra la versión si la migración quedó completa; si un lote falló (p. ej. sin ALTER sobre la tabla) avisa y no registra.
+-- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Columna de la marca «requiere validación»
+IF COL_LENGTH(N'bancos.ConceptosEstandar', N'RequiereValidacion') IS NULL
+   OR OBJECT_ID(N'bancos.ConceptosEstandarHistorial', N'U') IS NULL
+   OR NOT EXISTS (SELECT 1 FROM sys.triggers WHERE name = N'TR_MovimientosArchivo_Historial' AND OBJECT_DEFINITION(object_id) LIKE N'%CuentaFinal%')
+   OR NOT EXISTS (SELECT 1 FROM sys.triggers WHERE name = N'TR_ConceptosEstandar_Historial')
+    RAISERROR(N'La migración 1.2.0 quedó incompleta: revisá los errores de arriba y volvé a ejecutar el script. La versión NO se registró.', 16, 1);
+ELSE IF NOT EXISTS (SELECT 1 FROM dbo.VersionSistema WHERE Mayor > 1 OR (Mayor = 1 AND Menor >= 2))
     INSERT dbo.VersionSistema (Version, Mayor, Menor, Parche, Aplicacion) VALUES ('1.2.0', 1, 2, 0, N'Actualizacion_1.2.0.sql');
 GO

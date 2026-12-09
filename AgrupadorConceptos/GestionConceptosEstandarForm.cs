@@ -15,6 +15,10 @@ namespace AgrupadorConceptos
     /// </summary>
     public partial class GestionConceptosEstandarForm : Form
     {
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Revisión 1 (hallazgo 1): marcar o desmarcar es una decisión de cuentas, no de homologaciones
+        // El módulo no conoce a los usuarios: el host informa si el usuario actual puede cambiar la marca. Sin host que lo diga, se niega (falla cerrado).
+        public static Func<bool>? PuedeCambiarMarcaValidacion { get; set; }
+
         public GestionConceptosEstandarForm()
         {
             InitializeComponent();
@@ -84,6 +88,12 @@ namespace AgrupadorConceptos
         private void dgvConceptos_CellClick(object sender, GridViewCellEventArgs e)
         {
             if (e.Column?.Name != "RequiereValidacion" || e.Row?.DataBoundItem is not ConceptoEstandarListado fila) return;
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Revisión 1 (hallazgo 1): exige el permiso de cuentas contables, igual que la web
+            if (PuedeCambiarMarcaValidacion?.Invoke() != true)
+            {
+                MessageBox.Show("Cambiar la marca «Requiere validación» necesita el permiso de Cuentas Contables.", "Atención", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
             try
             {
                 HomologacionStorage.ActualizarRequiereValidacion(fila.Id, !fila.RequiereValidacion);

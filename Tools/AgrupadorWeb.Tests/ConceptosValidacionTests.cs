@@ -154,6 +154,21 @@ static class ConceptosValidacionTests
                 Check(!r.RequiereValidacion && r.Cuenta == "" && Final(mO.Id) == "SIN CUENTA" && Cuenta(mO.Id) == "", "Sin cuenta");
                 Check(HistMov(mO.Id, "CuentaFinal").Count == 0 && HistMov(mO.Id, "ConceptoFinal").Count == 1, "Sólo cambió el concepto final");
             });
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 7): destino marcado que SÍ tiene cuenta, para probar que la marca manda sobre ella
+            test("Cambiar a un concepto marcado que tiene cuenta propia deja la cuenta vacía (la marca manda)", () =>
+            {
+                cn.Execute("UPDATE bancos.MovimientosArchivo SET CuentaFinal=N'C100', ConceptoFinal=N'PROVEEDORES' WHERE Id=@Id", new { Id = mO.Id });
+                var r = ConciliacionExternService.CambiarConceptoFinal(sesion.Id, new[] { mO.Id }, anton);
+                Check(r.RequiereValidacion && r.Cuenta == "" && Final(mO.Id) == "TRANSF ANTONIAZZI" && Cuenta(mO.Id) == "", "Marcado con cuenta: vacía («" + Cuenta(mO.Id) + "»)");
+            });
+            test("Una escritura con la cuenta leída antes de marcar no la completa: la marca se comprueba al escribir", () =>
+            {
+                var viejo = ImportacionService.ImportarArchivo(Extracto((d1, "OTRO 11", 11m)), "carrera.xlsx", perfil)[0];
+                var copia = MovimientoStorage.ObtenerPorArchivo(viejo.IdArchivo).Single(m => m.Id == viejo.Id);
+                copia.ConceptoEstandar = "TRANSF ANTONIAZZI"; copia.CuentaFinal = "C200"; // lo que habría leído antes de que se marcara
+                MovimientoStorage.ActualizarConceptos(new[] { copia });
+                Check(string.IsNullOrWhiteSpace(Cuenta(viejo.Id)) && Estandar(viejo.Id) == "TRANSF ANTONIAZZI", "Sin cuenta: «" + Cuenta(viejo.Id) + "»");
+            });
             test("Cambiar el concepto de una cuenta cargada a mano la reemplaza por la del concepto nuevo", () =>
             {
                 cn.Execute("UPDATE bancos.MovimientosArchivo SET CuentaFinal=N'MANUAL' WHERE Id=@Id", new { Id = mO.Id });
@@ -174,6 +189,11 @@ static class ConceptosValidacionTests
             {
                 var item300 = ConciliacionExternService.ObtenerItemsPendientes(sesion.Id).Single(x => x.Importe == 300m);
                 ConciliacionExternService.ConciliarSeleccion(sesion.Id, item300.Id, new[] { mP3.Id }, TipoMatch.Manual);
+                // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 7): el libre tiene concepto y cuenta reales, para que una escritura previa al rechazo se note
+                var libreConDatos = ImportacionService.ImportarArchivo(Extracto((d1, "PROV 8", 8m)), "libre.xlsx", perfil)[0];
+                var sesionLibre = ConciliacionExternService.CrearSesion("Sesión lote", new List<int> { libreConDatos.IdArchivo, idArchivo }, new[] { "PROVEEDORES" }, new List<ConciliacionItemExterno>());
+                Rechaza<MovimientoApareadoException>(() => ConciliacionExternService.CambiarConceptoFinal(sesionLibre.Id, new[] { libreConDatos.Id, mP3.Id }, sinCuenta), "apareado en lote");
+                Check(Final(libreConDatos.Id) == "PROVEEDORES" && Cuenta(libreConDatos.Id) == "C100", "Todo o nada: el libre conserva concepto y cuenta");
                 string antesA = Final(mA.Id);
                 Rechaza<MovimientoApareadoException>(() => ConciliacionExternService.CambiarConceptoFinal(sesion.Id, new[] { mA.Id, mP3.Id }, revisar), "apareado");
                 Check(Final(mA.Id) == antesA && Final(mP3.Id) == "PROVEEDORES", "Todo o nada: ni el libre ni el apareado cambiaron");

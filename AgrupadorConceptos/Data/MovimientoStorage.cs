@@ -21,6 +21,9 @@ namespace AgrupadorConceptos.Data
             WHERE mov.IdArchivo = @IdArchivo";
 
         // Fecha: 05/09/2026 - TAREA: 00021 - Linea: 4 - Persistir tambien CuentaFinal
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Revisión 1 (hallazgo 2): la marca se vuelve a comprobar en la sentencia que escribe la cuenta
+        // El diccionario de cuentas se lee antes de procesar; si alguien marca el concepto en el medio, la cuenta leída ya es vieja.
+        // Con la comprobación en el INSERT y en el UPDATE, la marca vigente en el instante de escribir es la que manda.
         // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 1 - Los procesos automáticos ya no escriben ConceptoFinal desde la copia en memoria
         // Una copia desactualizada (otra sesión, un diálogo de baja calculado antes de la edición) pisaba lo que el usuario había
         // editado y lo dejaba igual al estándar. Ahora la condición se evalúa en el UPDATE, contra lo que hay en la base en ese
@@ -30,7 +33,7 @@ namespace AgrupadorConceptos.Data
         private const string UpdateConceptos = @"UPDATE m SET
                 ConceptoFinal    = CASE WHEN LTRIM(RTRIM(ISNULL(m.ConceptoFinal, N''))) = N'' OR m.ConceptoFinal = @Pendiente
                                              OR m.ConceptoFinal = m.ConceptoEstandar THEN @ConceptoEstandar ELSE m.ConceptoFinal END,
-                CuentaFinal      = CASE WHEN LTRIM(RTRIM(ISNULL(m.CuentaFinal, N''))) = N'' THEN @CuentaFinal ELSE m.CuentaFinal END,
+                CuentaFinal      = CASE WHEN LTRIM(RTRIM(ISNULL(m.CuentaFinal, N''))) = N'' AND NOT EXISTS (SELECT 1 FROM bancos.ConceptosEstandar ce WHERE ce.Nombre = @ConceptoEstandar AND ce.RequiereValidacion = 1) THEN @CuentaFinal ELSE m.CuentaFinal END,
                 ConceptoEstandar = @ConceptoEstandar
             FROM bancos.MovimientosArchivo m
             WHERE m.Id = @Id
@@ -203,7 +206,8 @@ namespace AgrupadorConceptos.Data
                 p.Add("Fecha", mov.Fecha.Date, DbType.Date);
                 ids.Add(cn.QuerySingle<int>(@"INSERT INTO bancos.MovimientosArchivo
                     (IdArchivo,Fecha,ConceptoOriginal,DescripcionOriginal,Debitos,Creditos,ConceptoEstandar,ConceptoFinal,CuentaFinal)
-                    OUTPUT INSERTED.Id VALUES (@IdArchivo,@Fecha,@ConceptoOriginal,@DescripcionOriginal,@Debitos,@Creditos,@ConceptoEstandar,@ConceptoFinal,@CuentaFinal)",p,tx));
+                    OUTPUT INSERTED.Id VALUES (@IdArchivo,@Fecha,@ConceptoOriginal,@DescripcionOriginal,@Debitos,@Creditos,@ConceptoEstandar,@ConceptoFinal,
+                    CASE WHEN EXISTS (SELECT 1 FROM bancos.ConceptosEstandar ce WHERE ce.Nombre = @ConceptoEstandar AND ce.RequiereValidacion = 1) THEN N'' ELSE @CuentaFinal END)",p,tx));
                 progreso?.Invoke(ids.Count,movimientos.Count);
             }
             return ids;

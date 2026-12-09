@@ -262,6 +262,7 @@ else
                 var con=sinConceptos.Where(m=>conceptosSesion.Contains(m.ConceptoFinal,StringComparer.OrdinalIgnoreCase)).ToList();
                 return (N:string.Join(" · ",nombres),X:ConciliacionExternService.ObtenerTodosItemsExternos(id),C:con,Pa:ConciliacionExternService.ObtenerPares(id),Todos:sinConceptos,V:HomologacionStorage.ObtenerConceptosQueRequierenValidacion());
             });
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Recarga de los conceptos marcados para mostrar la insignia Validar
             nombresArchivos=r.N;externos=r.X;conConcepto=r.C;pares=r.Pa;resto=r.Todos;conceptosAValidar=r.V;
             var vistos=new HashSet<(int,int)>();
             filasPares=pares.Select(p=>new FilaPar(p,vistos.Add((p.IdSesion,p.IdItemExterno)))).ToList();

@@ -1970,3 +1970,18 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 
 **No probado:** la 1.1.1 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
 (compila y publica; no se corrió la ventana) y la instalación de los `.rar` en un equipo limpio. **Pusheado el 08/12/2026**: `main` en `4f49f19` y el tag `v1.1.1`, con revisión de secretos antes del push (el repo es público). Rama `feature/00265` borrada; `origin` tiene los tags `v1.0.0`, `v1.1.0` y `v1.1.1`.
+
+## TAREA 00268 — 09/12/2026
+
+**Pedido (textual):** «el usuario quiere que podamos marcar algunas homologaciones estandard como que requieren validacion para que no le ponga la cuenta final sino confunde y son de revision posterior. para esto vamos a hacer lo siguiente 1. Agregar una marca de requiere validacion en la tabla de conceptosestandar 2. controlar al importar o seleccionar un concepto para homologar no ponga la cuenta automaticamente 3. en conciliacion con archivo externo deberia poder elegir un item del extracto y cambiarle el conceptofinal y ahi si le debe poner la cuenta. todo esto debe tener el rastro de la historia.»
+
+**Ejecutado (rama `feature/00268`, sin mergear ni pushear):**
+- Línea 1: columna `bancos.ConceptosEstandar.RequiereValidacion`, tabla `ConceptosEstandarHistorial` y su trigger; columna de marca en Conceptos Estándar (web y escritorio, ésta con permiso `AgrCuentasContables`).
+- Línea 2: `ObtenerCuentasPorConcepto` devuelve vacío para los marcados y las escrituras de `MovimientoStorage` comprueban la marca al escribir; insignia «Validar» y filtro en el Procesador web.
+- Línea 3: `CambiarConceptoFinal` en la conciliación externa (web y escritorio), con rechazo de apareados, conciliados, sesión finalizada y archivo blindado; `CuentaFinal` pasa a auditarse en el historial de movimientos.
+- Script `docs/sql/Actualizacion_1.2.0.sql` escrito; **la versión 1.2.0 no está subida** (`Directory.Build.props` sigue en 1.1.1): sube al publicar.
+- Diseño: `docs/Diseño/00268-conceptos-requieren-validacion/` y spec en `docs/superpowers/specs/`.
+- Revisión de Codex: `docs/Revisiones/00268-review-1.md` (8 hallazgos, 7 corregidos y 1 justificado). Sin ronda 2.
+- Pruebas: `AgrupadorWeb.Tests` 136/136. `Homologador.Tests` falla en `ProbarVentana` igual que en `main`.
+
+**No probado:** las pantallas de escritorio y web en ejecución, y la migración contra la base productiva.
