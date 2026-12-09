@@ -1907,7 +1907,7 @@ también para la re-homologación); y el borde miraba un solo carácter atrás, 
 
 ### Queda anotado, fuera de alcance
 
-La precedencia entre reglas es `ORDER BY ValorOriginal DESC`, **alfabética, no por especificidad**. Hoy «Percep. Iva» le gana a
+La precedencia entre reglas es `ORDER BY ValorOriginal DESC`, **alfabética, no por especificidad** (anotado en detalle en `docs/homologacion-precedencia.md`, TAREA 00267: incluye un caso vivo en MACRO). Hoy «Percep. Iva» le gana a
 «Iva» sólo porque la P va antes que la I; una regla que se llamara «Alic. Iva» perdería y toda la percepción se registraría como
 IVA 21. No se tocó: no estaba en el pedido y cambia el resultado de reglas existentes.
 
@@ -1920,3 +1920,54 @@ corridas de nuevo sobre `main`: AgrupadorWeb 118/0, Homologador 15, ArcaWeb 50. 
 **El script se corrió sobre `alvesu` el 08/12/2026, 10:44.** El movimiento 167016 quedó en `PROVEEDORES` / `2.01.01.001`, igual
 que sus vecinos, y dejó sus dos filas de historial (`11096` y `11097`) con `Origen = 'Corrección 00265'`. Comprobado después:
 el archivo 151 ya **no tiene ningún movimiento sin historial**.
+
+## TAREA 00267 — 08/12/2026 — Anotar el caso de precedencia entre reglas, y publicación 1.1.1
+
+> Esta tarea se **renumeró de 00266 a 00267**: mientras estaba en curso, otra sesión tomó el 00266 para Concentrador (AppHub).
+> El correlativo de `~/.claude/TAREAS.md` es compartido entre proyectos y se lee al empezar, no se reserva.
+
+**Pedido (textual):** «dejalo anotado para cuando suceda nuevamente. ahora lo dejamos asi. no quiero seguir complejizando el
+proceso. deja anotado el caso exacto y la solucion propuesta. publica winforms y web».
+
+Numeración: **1** anotar el caso de precedencia, **2** publicar. Sin diseño previo (una nota y una publicación, sin cambio de
+comportamiento).
+
+### Ítem 1 — El caso de precedencia, anotado y **vivo**
+
+`docs/homologacion-precedencia.md` (nuevo): de dónde sale el orden (`ORDER BY ValorOriginal DESC`, commit `14c8ce0` del
+28/08/2026, TAREA 00003), por qué cumple la intención sólo cuando las claves comparten prefijo, el caso exacto, una consulta para
+detectarlo, la solución propuesta (`ORDER BY LEN(h.ValorOriginal) DESC, h.ValorOriginal DESC` en **los dos** lugares:
+`ObtenerDiccionario` y `ObtenerListado`, que repite el orden a propósito para que la grilla se lea igual que resuelve el matcher)
+y qué medir antes de aplicarla. **No se arregló**, por decisión explícita.
+
+**Al escribir la consulta de detección y correrla contra `alvesu` apareció que el caso ya está pasando.** Perfil **MACRO** (Id 4):
+la clave `CIRC.CERRADO` → CLIENTES le gana a `CCERR ANTONIAZZI  30554188989 CIRC.CERRADO` → TRANSF ANTONIAZZI, porque `CI` ordena
+después que `CC`. Tres movimientos (160832 del archivo 136, y 121449 y 121406 del archivo 91) tienen el **estándar en CLIENTES** y
+el **final corregido a mano** en TRANSF ANTONIAZZI: alguien lo venía tapando movimiento por movimiento. El mismo texto en el perfil
+14 (MACRO FACE 640) resuelve bien, porque ahí la regla no tiene el sufijo y no compite con ninguna `CIRC.CERRADO`. **No se tocó**:
+queda para su propia tarea, con la medición de impacto y la decisión sobre los ya resueltos.
+
+### Ítem 2 — Publicación 1.1.1
+
+**PARCHE**, porque la 00265 es corrección. Versión en `Directory.Build.props` (única fuente); los cinco ensamblados publicados
+dicen **1.1.1**. `docs/sql/Actualizacion_1.1.1.sql` idempotente: **no cambia el esquema**, sólo registra la versión; al pie lleva
+comentada la consulta que lista los movimientos que la importación vieja pudo haber homologado contra la descripción, para una
+base distinta de `alvesu` (en `alvesu` ya se barrió: había uno solo, el 167016, corregido el 08/12/2026).
+
+**Humo sobre lo publicado** (no sobre el build): la web en `Production` contra una base descartable de LocalDB devolvió
+`api/version` = `{"version":"1.1.1","base":"1.1.1","alDia":true}` —creó el esquema y registró la versión sola—, la pantalla de
+ingreso muestra **1.1.1**, y `/usuarios` anónimo redirige al login con `ReturnUrl`.
+
+**Paquetes en `output/`** (fuera de git): `ConciliadorContable-1.1.1-web.rar` (28 MB) y
+`ConciliadorContable-1.1.1-escritorio.rar` (66 MB), cada uno con `LEEME-1.1.1.txt`, `Actualizacion_1.1.1.sql` y
+`Correccion_00265_Movimiento_167016.sql` adentro. **Revisión de secretos:** ningún `secrets.config` en las carpetas publicadas ni
+en los `.rar`, y los `.config` del paquete con `Password=DEFINIR`.
+
+Tabla de versiones en `docs/Versiones.md`. Commit de la versión y tag **`v1.1.1`**.
+
+**Anotado, no tocado:** los `.config` versionados (`ConciliadorContable/App.config`) llevan el servidor `192.168.7.51`, las bases y
+los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene de antes de la 1.0.0; no se cambió acá.
+
+**No probado:** la 1.1.1 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
+(compila y publica; no se corrió la ventana) y la instalación de los `.rar` en un equipo limpio. **Sin pushear:** los 7 commits de `main` (TAREAS 00265 y 00267) y el
+tag `v1.1.1` están sólo en el repo local; `v1.1.0` sí está en `origin`.
