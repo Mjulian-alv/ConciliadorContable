@@ -1,0 +1,86 @@
+%%{init: {"theme":"base","themeVariables":{"fontFamily":"Segoe UI, Arial","primaryColor":"#eef8f7","primaryBorderColor":"#589b94","primaryTextColor":"#193747","lineColor":"#52717e","clusterBkg":"#f7fafb","clusterBorder":"#d0dfe5"},"flowchart":{"htmlLabels":true,"wrappingWidth":265,"nodeSpacing":24,"rankSpacing":26}}}%%
+flowchart TD
+    IN(["Un concepto estándar necesita revisión posterior"])
+    subgraph MARCA["1 · Configurar el concepto estándar · web o escritorio"]
+        A{"¿Permiso AgrCuentasContables?"}
+        M["Marcar o desmarcar · también se puede asignar o quitar la cuenta"]
+        G{"¿Guardado correcto?"}
+        H["Historial de conceptos estándar<br/>Una fila por cambio de RequiereValidacion o IdCuentaContable<br/>Anterior, nuevo, usuario, fecha y origen Concepto estándar"]
+        S["Si no cambió ningún campo auditado, no se agrega una fila"]
+        N["Conservar los movimientos ya importados"]
+        IN --> A
+        A -->|Sí| M --> G
+        G -->|Sí, con cambios| H --> N
+        G -->|Sí, sin cambios| S --> N
+        A -->|No| R1["Rechazar por falta de permiso"]
+        G -->|No| R2["Mostrar el error de guardado"]
+        R1 & R2 --> FIN1(["Cerrar la edición sin cambios ni historial nuevo"])
+    end
+
+    subgraph AUTO["2 · Resolver el concepto y la cuenta"]
+        OP["Importar · homologar · re-homologar<br/>Dar de baja una regla · reapuntar una regla"]
+        LOOK["ObtenerCuentasPorConcepto()"]
+        Q{"¿Concepto marcado?"}
+        V["Devolver cuenta vacía"]
+        C{"¿Tiene cuenta asignada?"}
+        CC["Devolver la cuenta asignada"]
+        W["Escribir ConceptoEstandar y ConceptoFinal según la homologación<br/>Completar CuentaFinal sólo cuando corresponde"]
+        BADGE{"¿Estándar marcado y CuentaFinal vacía?"}
+        Y["Mostrar Validar en Procesador y conciliación externa"]
+        NO["Mostrar la fila sin insignia"]
+        OP --> LOOK --> Q
+        Q -->|Sí| V --> W
+        Q -->|No| C
+        C -->|No| V
+        C -->|Sí| CC --> W
+        W --> BADGE
+        BADGE -->|Sí| Y
+        BADGE -->|No| NO
+    end
+    N -->|Operación posterior| OP
+    Y & NO --> EXT
+
+    subgraph EXTSEC["3 · Cambiar el concepto final · conciliación externa"]
+        EXT["Abrir o retomar sesión y revisar Con concepto o Resto"]
+        P{"¿Hay pendientes seleccionables?"}
+        ACT["Seleccionar uno o varios y abrir Cambiar concepto…"]
+        LIST{"¿Hay conceptos estándar disponibles?"}
+        PICK["Elegir un estándar existente y revisar el efecto en la cuenta"]
+        CONF{"¿Confirmar?"}
+        EXT --> P
+        P -->|Sí| ACT --> LIST
+        LIST -->|Sí| PICK --> CONF
+        P -->|No| D0["Mostrar lista vacía y deshabilitar la acción"]
+        LIST -->|No| D1["Mostrar catálogo vacío y deshabilitar Aplicar"]
+        CONF -->|Cancelar| D2["Cerrar diálogo"]
+        D0 & D1 & D2 --> FIN2(["Seguir en la sesión sin modificar movimientos"])
+    end
+
+    subgraph TX["4 · Validar y guardar el lote"]
+        PERM{"¿Permiso AgrConciliacion?"}
+        CHECK{"Bajo bloqueo y en una transacción<br/>¿Pasa todas las validaciones?"}
+        ACCOUNT{"¿Elegido sin cuenta o marcado?"}
+        EMPTY["Dejar CuentaFinal vacía"]
+        SET["Reemplazar CuentaFinal con la cuenta del elegido"]
+        UPDATE["Escribir ConceptoFinal y CuentaFinal<br/>Conservar ConceptoEstandar"]
+        HM["Historial de movimientos<br/>Una fila por campo cambiado: ConceptoFinal y CuentaFinal<br/>Anterior, nuevo, usuario real, fecha y origen Conciliación externa"]
+        COMMIT["Confirmar transacción y refrescar listas e insignia"]
+        PERM -->|Sí| CHECK
+        CHECK -->|Sí| ACCOUNT
+        ACCOUNT -->|Sí| EMPTY --> UPDATE
+        ACCOUNT -->|No| SET --> UPDATE
+        UPDATE --> HM --> COMMIT
+        PERM -->|No| DEN["Rechazar por falta de permiso"]
+        CHECK -->|No| RB["Rechazar el lote y revertir la transacción<br/>Sesión inexistente o fuera de EnProceso · movimiento ajeno a la sesión<br/>Apareado aquí o en otra sesión · conciliado · archivo dado de baja"]
+        DEN & RB --> ERR(["Informar el motivo · sin cambios ni historial nuevo"])
+    end
+    CONF -->|Sí| PERM
+    COMMIT --> WHERE{"¿Nuevo concepto incluido en la sesión?"}
+    WHERE -->|Sí| CON["Mostrar en Con concepto"]
+    WHERE -->|No| REST["Mostrar en Resto y avisar en la confirmación"]
+    CON & REST --> CLOSE(["Continuar conciliando o finalizar la sesión<br/>Al finalizar queda de sólo lectura; se permite exportar"])
+
+    classDef rechazo fill:#fff1ed,stroke:#ce8e7e,color:#763e32
+    classDef historial fill:#eaf1fa,stroke:#7d9bb8,color:#254765
+    class R1,R2,DEN,RB,ERR rechazo
+    class H,HM historial
