@@ -1985,3 +1985,9 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 - Pruebas: `AgrupadorWeb.Tests` 136/136. `Homologador.Tests` falla en `ProbarVentana` igual que en `main`.
 
 **No probado:** las pantallas de escritorio y web en ejecución, y la migración contra la base productiva.
+
+## TAREA 00269 — 09/12/2026
+
+**Pedido:** «publicala asi la pruebo» (publicar la 00268).
+
+**Ejecutado:** versión **1.2.0** (MENOR: la 00268 cambia el esquema) en `Directory.Build.props`; fila en `docs/Versiones.md`. Paquetes en `output/` (fuera de git): `ConciliadorContable-1.2.0-web.rar` (29 MB) y `ConciliadorContable-1.2.0-escritorio.rar` (69 MB), con `LEEME-1.2.0.txt` y `Actualizacion_1.2.0.sql` adentro. Ensamblados publicados: 1.2.0. Sin `secrets.config` en las carpetas ni en los `.rar`. Tag local `v1.2.0` sobre la rama `feature/00268` (**sin mergear a `main` ni pushear**).

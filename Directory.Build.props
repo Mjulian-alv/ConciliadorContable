@@ -5,7 +5,8 @@
        La tabla de versiones (fecha, TAREAS, script de base, contenido) está en docs/Versiones.md. -->
   <PropertyGroup>
     <!-- Fecha: 08/12/2026 - TAREA: 00267 - Linea: 2 - 1.1.1: PARCHE porque la 00265 es corrección (la importación homologaba contra la descripción). -->
-    <Version>1.1.1</Version>
+    <!-- Fecha: 09/12/2026 - TAREA: 00269 - Linea: 1 - 1.2.0: MENOR porque la 00268 cambia el esquema (columna, tabla de historial y triggers). -->
+    <Version>1.2.0</Version>
     <!-- Sin el «+commit» que el SDK agrega a la versión informativa: la pantalla de ingreso y api/version muestran sólo X.Y.Z. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>
