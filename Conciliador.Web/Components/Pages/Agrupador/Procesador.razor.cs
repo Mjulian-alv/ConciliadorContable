@@ -26,6 +26,8 @@ public partial class Procesador
     MovimientoProcesado? actual;
     string filtro = "", orden = "fecha";
     bool descendente, soloPendientes;
+    // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Conceptos que requieren validación; se relee cuando cambia la lista de movimientos en pantalla
+    bool soloValidar; int cantidadAValidar; HashSet<string> conceptosAValidar = new(StringComparer.OrdinalIgnoreCase); List<MovimientoProcesado>? movsDeConceptosAValidar;
     int homologados;
     decimal sumaDebitos, sumaCreditos;
     Dialogo dialogo;
@@ -49,6 +51,9 @@ public partial class Procesador
     const string NotaBajaMovimientos = "El motivo posible: movimientos tomados por pares de conciliación, de una conciliación en proceso o finalizada. Un error de base de datos se informa aparte, con su mensaje.";
     const string NotaBaja = "Los motivos posibles: movimientos tomados por pares de conciliación, o una sesión externa o interna en proceso o finalizada que alcanza el archivo. Un error de base de datos se informa aparte, con su mensaje.";
     static bool EsPendiente(MovimientoProcesado m) => m.ConceptoEstandar == ConceptosBancarios.PendienteHomologar;
+    // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Revisión posterior: concepto marcado y sin cuenta final. No es un campo del movimiento: se deduce de la marca del concepto
+    bool EsAValidar(MovimientoProcesado m) => !EsPendiente(m) && string.IsNullOrWhiteSpace(m.CuentaFinal)
+        && !string.IsNullOrEmpty(m.ConceptoEstandar) && conceptosAValidar.Contains(m.ConceptoEstandar);
 
     protected override async Task OnInitializedAsync()
     {
@@ -142,8 +147,18 @@ public partial class Procesador
         if (movs == null) { vista = new(); homologados = 0; sumaDebitos = sumaCreditos = 0; return; }
         homologados = movs.Count(m => !EsPendiente(m));
         sumaDebitos = movs.Sum(m => Math.Abs(m.Debitos)); sumaCreditos = movs.Sum(m => Math.Abs(m.Creditos));
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia y filtro «Validar»
+        if (!ReferenceEquals(movsDeConceptosAValidar, movs))
+        {
+            movsDeConceptosAValidar = movs;
+            try { conceptosAValidar = HomologacionStorage.ObtenerConceptosQueRequierenValidacion(); }
+            catch (Exception) { conceptosAValidar = new(StringComparer.OrdinalIgnoreCase); }
+        }
+        cantidadAValidar = movs.Count(EsAValidar);
+        if (cantidadAValidar == 0) soloValidar = false;
         IEnumerable<MovimientoProcesado> q = movs;
         if (soloPendientes) q = q.Where(EsPendiente);
+        if (soloValidar) q = q.Where(EsAValidar);
         var f = filtro?.Trim();
         if (!string.IsNullOrEmpty(f))
             q = q.Where(m => Contiene(m.ConceptoOriginal, f) || Contiene(m.DescripcionOriginal, f) || Contiene(m.ConceptoEstandar, f) || Contiene(m.ConceptoFinal, f) || Contiene(m.CuentaFinal, f));

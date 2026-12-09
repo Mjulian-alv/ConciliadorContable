@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using AgrupadorConceptos.Data;
 using AgrupadorConceptos.Models;
+using Telerik.WinControls.UI;
 
 namespace AgrupadorConceptos
 {
@@ -38,6 +39,13 @@ namespace AgrupadorConceptos
             RenombrarColumna("Nombre", "Concepto estándar");
             RenombrarColumna("CuentaDisplay", "Cuenta contable");
             RenombrarColumna("Movimientos", "Movimientos");
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Columna «Requiere validación» (maqueta 02-conceptos-estandar-escritorio)
+            // Va entre la cuenta y los movimientos (la cuenta se mueve delante de la marca). La grilla es de sólo lectura: el cambio lo hace dgvConceptos_CellClick.
+            RenombrarColumna("RequiereValidacion", "Requiere validación");
+            var colValidacion = dgvConceptos.Columns["RequiereValidacion"];
+            var colCuenta = dgvConceptos.Columns["CuentaDisplay"];
+            if (colValidacion != null && colCuenta != null)
+                dgvConceptos.Columns.Move(colCuenta.Index, colValidacion.Index);
 
             var colMovimientos = dgvConceptos.Columns["Movimientos"];
             if (colMovimientos != null)
@@ -61,7 +69,37 @@ namespace AgrupadorConceptos
 
         private void btnAsignarCuenta_Click(object sender, EventArgs e) => AsignarCuentaAFilaSeleccionada();
 
-        private void dgvConceptos_DoubleClick(object sender, EventArgs e) => AsignarCuentaAFilaSeleccionada();
+        private void dgvConceptos_DoubleClick(object sender, EventArgs e)
+        {
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Doble clic sobre el check no abre «Asignar cuenta»: son dos clics de marca
+            if (dgvConceptos.CurrentColumn?.Name == "RequiereValidacion") return;
+            AsignarCuentaAFilaSeleccionada();
+        }
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Marcar o desmarcar «requiere validación»
+        /// <summary>
+        /// Un clic en el check invierte la marca y la guarda. No toca los movimientos ya importados: rige de ahora en más.
+        /// El historial de conceptos lo escribe el trigger (origen «Concepto estándar» y el usuario del proceso).
+        /// </summary>
+        private void dgvConceptos_CellClick(object sender, GridViewCellEventArgs e)
+        {
+            if (e.Column?.Name != "RequiereValidacion" || e.Row?.DataBoundItem is not ConceptoEstandarListado fila) return;
+            try
+            {
+                HomologacionStorage.ActualizarRequiereValidacion(fila.Id, !fila.RequiereValidacion);
+            }
+            catch (Exception ex)
+            {
+                MessageBox.Show($"No se pudo guardar la marca de «{fila.Nombre}»: {ex.Message}", "Atención",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            int id = fila.Id;
+            CargarDatos();
+            // El rebind pierde la fila actual: se vuelve a posicionar para que se vea cuál cambió.
+            foreach (var row in dgvConceptos.Rows)
+                if (row.DataBoundItem is ConceptoEstandarListado f && f.Id == id) { row.IsCurrent = true; break; }
+        }
 
         private void AsignarCuentaAFilaSeleccionada()
         {

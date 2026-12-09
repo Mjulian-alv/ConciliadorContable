@@ -10,6 +10,9 @@ namespace AgrupadorConceptos.Models
         public string Cuenta { get; set; }
         public string DescripcionCuenta { get; set; }
 
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Marca «requiere validación» del concepto, editable en la pantalla de conceptos
+        public bool RequiereValidacion { get; set; }
+
         /// <summary>
         /// Cuántos movimientos tienen hoy este concepto en ConceptoEstandar. Es un COUNT
         /// directo por texto, no el conteo por regla que usa la grilla de homologaciones:

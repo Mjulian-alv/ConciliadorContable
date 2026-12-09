@@ -137,7 +137,7 @@ namespace AgrupadorConceptos.Data
         {
             using var cn = DatabaseHelper.Open();
             return cn.Query<ConceptoEstandarListado>(@"
-                SELECT c.Id, c.Nombre, c.IdCuentaContable,
+                SELECT c.Id, c.Nombre, c.IdCuentaContable, c.RequiereValidacion,
                        cc.Cuenta, cc.Descripcion AS DescripcionCuenta,
                        ISNULL(m.Movimientos, 0) AS Movimientos
                 FROM bancos.ConceptosEstandar c
@@ -153,6 +153,8 @@ namespace AgrupadorConceptos.Data
         // Fecha: 05/09/2026 - TAREA: 00021 - Linea: 3 - Asignar/quitar la cuenta de un concepto
         public static void ActualizarCuentaConcepto(int idConcepto, int? idCuentaContable)
         {
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - El cambio de cuenta de un concepto deja rastro con su origen
+            using var origen = AuditoriaContexto.Usar(AuditoriaContexto.ConceptoEstandar);
             using var cn = DatabaseHelper.Open();
             cn.Execute("UPDATE bancos.ConceptosEstandar SET IdCuentaContable = @IdCuenta WHERE Id = @Id",
                 new { IdCuenta = idCuentaContable, Id = idConcepto });
@@ -164,15 +166,42 @@ namespace AgrupadorConceptos.Data
         /// asignada. Es lo que necesita HomologacionMatcher.EscribirCuenta para autocompletar
         /// CuentaFinal en el mismo momento en que se resuelve el concepto.
         /// </summary>
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Un concepto que requiere validación devuelve cuenta vacía
+        // Este diccionario es el único origen de la cuenta para importación, homologación, re-homologación, baja y reapuntado de
+        // reglas, y el UPDATE de MovimientoStorage: filtrar acá cubre todas las rutas sin repetir la condición en cada una, y una
+        // ruta nueva que lo use hereda la marca. Vacía = «no completar» para HomologacionMatcher.EscribirCuenta.
         public static Dictionary<string, string> ObtenerCuentasPorConcepto()
         {
             using var cn = DatabaseHelper.Open();
             return cn.Query(@"
-                SELECT c.Nombre, cc.Cuenta
+                SELECT c.Nombre, cc.Cuenta, c.RequiereValidacion
                 FROM bancos.ConceptosEstandar c
                 LEFT JOIN bancos.CuentasContables cc ON c.IdCuentaContable = cc.Id")
-                .ToDictionary(x => (string)x.Nombre, x => (string)(x.Cuenta ?? ""),
+                .ToDictionary(x => (string)x.Nombre,
+                              x => (bool)x.RequiereValidacion ? "" : (string)(x.Cuenta ?? ""),
                               StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Conceptos marcados, para la insignia «Validar» de las grillas
+        /// <summary>Nombres (sin distinguir mayúsculas) de los conceptos estándar que requieren validación.</summary>
+        public static HashSet<string> ObtenerConceptosQueRequierenValidacion()
+        {
+            using var cn = DatabaseHelper.Open();
+            return cn.Query<string>("SELECT Nombre FROM bancos.ConceptosEstandar WHERE RequiereValidacion = 1")
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        }
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Marcar o desmarcar «requiere validación»
+        /// <summary>
+        /// No modifica los movimientos ya importados: la marca rige de ahora en más. El historial de conceptos lo escribe el
+        /// trigger, con el origen y el usuario que informe <see cref="AuditoriaContexto"/>.
+        /// </summary>
+        public static void ActualizarRequiereValidacion(int idConcepto, bool requiere)
+        {
+            using var origen = AuditoriaContexto.Usar(AuditoriaContexto.ConceptoEstandar);
+            using var cn = DatabaseHelper.Open();
+            cn.Execute("UPDATE bancos.ConceptosEstandar SET RequiereValidacion = @Requiere WHERE Id = @Id",
+                new { Requiere = requiere, Id = idConcepto });
         }
 
         /// <summary>

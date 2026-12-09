@@ -24,6 +24,8 @@ namespace AgrupadorConceptos.Data
         public const string ConciliacionManual = "Conciliación manual";
         public const string ConciliacionInterna = "Conciliación interna";
         public const string ConciliacionExterna = "Conciliación externa";
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Origen del historial de conceptos estándar (marca y cuenta del concepto)
+        public const string ConceptoEstandar = "Concepto estándar";
 
         private static readonly AsyncLocal<(string Origen, string Usuario)> _actual = new();
 

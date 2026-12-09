@@ -297,6 +297,8 @@ namespace AgrupadorConceptos.Data
         /// <summary>Edición puntual de la CuentaFinal desde la grilla.</summary>
         public static void ActualizarCuentaFinal(int id, string cuentaFinal)
         {
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - CuentaFinal ya se audita: la edición manual queda con origen «Manual», no «Desconocido»
+            using var origen = AuditoriaContexto.Usar(AuditoriaContexto.Manual);
             using var cn = DatabaseHelper.Open();
             // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 3 - Con el archivo blindado la cuenta sólo cambia al conciliar internamente
             using var tx = cn.BeginTransaction();

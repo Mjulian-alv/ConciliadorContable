@@ -34,6 +34,8 @@
             dgvConceptos.Size = new System.Drawing.Size(600, 300);
             dgvConceptos.TabIndex = 0;
             dgvConceptos.DoubleClick += dgvConceptos_DoubleClick;
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Un clic en el check de «Requiere validación» marca o desmarca el concepto
+            dgvConceptos.CellClick += dgvConceptos_CellClick;
             //
             // btnAsignarCuenta
             //
