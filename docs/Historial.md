@@ -1915,7 +1915,7 @@ IVA 21. No se tocó: no estaba en el pedido y cambia el resultado de reglas exis
 LocalDB), y el escritorio abierto.
 
 **Mergeada a `main` el 08/12/2026** (merge `d9d3c68`), con revisión de secretos antes del merge: el repo es público. Pruebas
-corridas de nuevo sobre `main`: AgrupadorWeb 118/0, Homologador 15, ArcaWeb 50. **Sin pushear.**
+corridas de nuevo sobre `main`: AgrupadorWeb 118/0, Homologador 15, ArcaWeb 50. **Pusheada el 08/12/2026** junto con la 00267 (`main` en `4f49f19`); rama `feature/00265` borrada.
 
 **El script se corrió sobre `alvesu` el 08/12/2026, 10:44.** El movimiento 167016 quedó en `PROVEEDORES` / `2.01.01.001`, igual
 que sus vecinos, y dejó sus dos filas de historial (`11096` y `11097`) con `Origen = 'Corrección 00265'`. Comprobado después:
@@ -1969,5 +1969,4 @@ Tabla de versiones en `docs/Versiones.md`. Commit de la versión y tag **`v1.1.1
 los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene de antes de la 1.0.0; no se cambió acá.
 
 **No probado:** la 1.1.1 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
-(compila y publica; no se corrió la ventana) y la instalación de los `.rar` en un equipo limpio. **Sin pushear:** los 7 commits de `main` (TAREAS 00265 y 00267) y el
-tag `v1.1.1` están sólo en el repo local; `v1.1.0` sí está en `origin`.
+(compila y publica; no se corrió la ventana) y la instalación de los `.rar` en un equipo limpio. **Pusheado el 08/12/2026**: `main` en `4f49f19` y el tag `v1.1.1`, con revisión de secretos antes del push (el repo es público). Rama `feature/00265` borrada; `origin` tiene los tags `v1.0.0`, `v1.1.0` y `v1.1.1`.
