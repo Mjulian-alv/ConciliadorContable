@@ -2005,3 +2005,5 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 **Pedido:** «Sí, publicá» (publicar las líneas 4 a 9 de la 00268).
 
 **Ejecutado:** versión **1.3.0** (MENOR: columna nueva `ConciliacionItemsExternos.Usuario`) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.3.0.sql` (requiere la 1.2.0; el script 1.2.0 quedó como se publicó). Paquetes en `output/` (fuera de git): `ConciliadorContable-1.3.0-web.rar` (29 MB) y `ConciliadorContable-1.3.0-escritorio.rar` (69 MB), con `LEEME-1.3.0.txt` y el script. Ensamblados publicados: 1.3.0. Sin `secrets.config` en las carpetas ni en los `.rar`. Tag local `v1.3.0` sobre `feature/00268` (**sin mergear a `main` ni pushear**). No se probó lo publicado contra una base real.
+
+**Merge (10/12/2026):** `feature/00268` mergeada a `main` (commit `04168a5`), **sin pushear**. La rama no se borró y **la TAREA 00268 sigue abierta**: el usuario puede sumar más líneas después de probar la 1.3.0.
