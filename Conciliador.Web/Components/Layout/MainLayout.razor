@@ -2,24 +2,27 @@
 @inject Conciliador.Web.Security.WebMode Mode
 @inject AuthenticationStateProvider Authentication
 @inject NavigationManager Navigation
+@inject IJSRuntime JS
 @using Conciliador.Web.Services
 @* Fecha: 14/10/2026 - TAREA: 00097 - Linea: 1 - Menú lateral por módulos, generado desde el catálogo de accesos y los permisos del usuario. *@
-<div class="app-shell"><aside class="sidebar">
+@* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 12 - Menú lateral colapsable: el botón lo reduce a los íconos para ganar ancho; la elección se recuerda en el navegador. *@
+<div class="app-shell @(colapsado?"colapsado":"")"><aside class="sidebar">
+
 @* Fecha: 24/10/2026 - TAREA: 00125 - Linea: 4 - Enlace relativo al <base href> para que la app funcione bajo una subruta (PathBase) detrás del Concentrador. La ruta del catálogo (MenuPrincipal) sigue siendo absoluta: es la identidad de la sección. *@
 <a href="./" class="brand"><span class="brand-mark">C</span><span>Conciliador<small>CONTABLE</small></span></a>
-<div class="nav-caption">INICIO</div><nav><NavLink href="" Match="NavLinkMatch.All"><span>⌂</span> Inicio</NavLink></nav>
+<div class="nav-caption">INICIO</div><nav><NavLink href="" Match="NavLinkMatch.All" title="Inicio"><span>⌂</span> <em class="nav-t">Inicio</em></NavLink></nav>
 @* Fecha: 07/12/2026 - TAREA: 00263 - Linea: 8 - El módulo de administración va al final del menú lateral. *@
 @foreach(var modulo in new[]{MenuPrincipal.ModArca,MenuPrincipal.ModAgrupador,MenuPrincipal.ModAsientos,MenuPrincipal.ModAdmin})
 {
     var accesos=lateral.Where(a=>a.Modulo==modulo).ToList();
     if(accesos.Count==0)continue;
     <div class="nav-caption">@modulo</div><nav>
-    @foreach(var a in accesos){<NavLink href="@a.Ruta.TrimStart('/')" Match="NavLinkMatch.All"><span>@a.Glifo</span> @a.Titulo</NavLink>}
+    @foreach(var a in accesos){<NavLink href="@a.Ruta.TrimStart('/')" Match="NavLinkMatch.All" title="@a.Titulo"><span>@a.Glifo</span> <em class="nav-t">@a.Titulo</em></NavLink>}
     </nav>
 }
 @* Fecha: 28/10/2026 - TAREA: 00140 - Linea: 2 - Si la sesión la abrió AppHub no se ofrece «Cerrar sesión» (el pedido siguiente la volvería a abrir): se sale desde AppHub. *@
 <div class="sidebar-foot"><span class="status-dot"></span> @nombre<small>Alvear Supermercados@(viaAppHub?" · sesión de AppHub":"")</small>@if(!viaAppHub){<a href="account/logout" data-enhance-nav="false">Cerrar sesión ↗</a>}</div></aside>
-<div class="main-shell"><header class="topbar"><span>Conciliador Contable @if(seccion!=null){<span class="muted"> / @seccion</span>}</span><span class="pill">@(Mode.Demo?"DEMOSTRACIÓN LOCAL":"ENTORNO CONFIGURADO")</span></header>
+<div class="main-shell"><header class="topbar"><span class="topbar-izq"><button type="button" class="menu-toggle" @onclick="AlternarMenu" aria-label="@(colapsado?"Expandir el menú":"Contraer el menú")" aria-expanded="@(!colapsado)" title="@(colapsado?"Expandir el menú":"Contraer el menú")">☰</button>Conciliador Contable @if(seccion!=null){<span class="muted"> / @seccion</span>}</span><span class="pill">@(Mode.Demo?"DEMOSTRACIÓN LOCAL":"ENTORNO CONFIGURADO")</span></header>
 @if(Mode.Demo){<div class="demo-bar">Datos de ejemplo · La configuración de demostración se conserva hasta reiniciar la aplicación.</div>}
 <main class="content">@Body</main>@* Fecha: 03/12/2026 - TAREA: 00252 - Linea: 1 - Versión en el pie de todas las pantallas. *@
 <footer>Conciliador Contable · ARCA Cliente · Agrupador de Conceptos · v@(Conciliador.Comun.VersionSistema.Codigo)</footer></div></div>
@@ -29,6 +32,14 @@
     List<Acceso> lateral=new();
     string nombre="";
     bool viaAppHub;
+    // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 12 - Estado del menú lateral, guardado en el localStorage del navegador
+    bool colapsado;
+    async Task AlternarMenu(){colapsado=!colapsado;try{await JS.InvokeVoidAsync("localStorage.setItem","conciliador.menu",colapsado?"1":"0");}catch(JSException){}}
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if(!firstRender)return;
+        try{if(await JS.InvokeAsync<string?>("localStorage.getItem","conciliador.menu")=="1"){colapsado=true;StateHasChanged();}}catch(JSException){}
+    }
     string? seccion;
     protected override async Task OnInitializedAsync()
     {

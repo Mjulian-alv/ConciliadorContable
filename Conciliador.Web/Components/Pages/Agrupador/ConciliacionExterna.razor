@@ -2,6 +2,7 @@
 @attribute [Authorize(Policy="AgrConciliacion")]
 @inject AccessGuard Access
 @inject IJSRuntime JS
+@using Syncfusion.Blazor.Grids
 @* Fecha: 14/10/2026 - TAREA: 00097 - Linea: 4 - Conciliación externa: sesiones con extractos, conceptos y un archivo externo; auto-conciliar, conciliar un registro externo con uno o varios movimientos de suma exacta, desconciliar el grupo, finalizar y exportar (equivale a ConciliacionExternForm). *@
 <PageTitle>Conciliación externa · Agrupador</PageTitle>
 <div class="page-heading"><div><p class="eyebrow">AGRUPADOR DE CONCEPTOS</p><h1>@(modo==Modo.Nueva?"Nueva sesión de conciliación externa":"Conciliación externa")</h1><p>Conciliá el extracto contra un listado externo (el ERP), por sesiones.</p></div></div>
@@ -54,23 +55,39 @@ else
     }
     else
     {
+        <div class="sesion-fija">
         <div class="context-strip"><div><span class="eyebrow">SESIÓN ACTIVA</span><strong>@sesion.Nombre</strong><span class="badge @(editable?"warn":"ok")">@(editable?"En proceso":"Finalizada")</span>
             <span>@nombresArchivos · @externos.Count.ToString("N0",ar) registros externos · @pares.Count.ToString("N0",ar) pares</span></div></div>
         <div class="actions" style="margin:14px 0">
             <button @onclick="AutoConciliar" disabled="@(!editable||ocupado)">Auto-conciliar</button><button class="primary" @onclick="ConciliarSeleccion" disabled="@(!PuedeConciliar||ocupado)">Conciliar selección</button>
             <button @onclick="Desconciliar" disabled="@(!editable||ocupado)">Desconciliar</button><button @onclick="PedirFinalizar" disabled="@(!editable||ocupado)">Finalizar</button><button @onclick="Exportar" disabled="@ocupado">Exportar Excel</button></div>
+        </div>
         @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 7 - Pestañas principales «Pendientes / Conciliados» como en el escritorio: los conciliados ocupan todo el ancho y ya no son una tercera pestaña del panel derecho *@
         <div class="tabs"><button class="@(vista==Vista.Pendientes?"active":"")" @onclick="()=>CambiarVista(Vista.Pendientes)">Pendientes (@pendientesExternos.ToString("N0",ar))</button><button class="@(vista==Vista.Conciliados?"active":"")" @onclick="()=>CambiarVista(Vista.Conciliados)">Conciliados (@pares.Count.ToString("N0",ar))</button></div>
         @if(vista==Vista.Conciliados)
         {
             <section class="panel conc">
                 @if(pares.Count==0){<div class="empty"><h2>Todavía no hay pares conciliados</h2><p class="muted">Usá Auto-conciliar o elegí un registro externo y sus movimientos y presioná Conciliar selección.</p></div>}
-                else{<div class="table-wrap tall" style="max-height:560px"><table><thead><tr><th>Fecha externo</th><th class="numeric">Importe externo</th><th>Detalle</th><th>Usuario</th><th>Fecha extracto</th><th class="numeric">Importe extracto</th><th>Concepto final</th><th>Tipo</th></tr></thead>
-                    <tbody><Virtualize Items="filasPares" Context="f" ItemSize="48"><tr class="@(selPar==f.Par.Id?"sel":"")" @onclick="()=>selPar=f.Par.Id"><td>@(f.Primera?f.Par.FechaExterno.ToString("dd/MM/yyyy"):"")</td><td class="numeric">@(f.Primera?FormatoImporte.Absoluto(f.Par.ImporteExterno):"")</td><td>@(f.Primera?f.Par.DetalleExterno:"")</td>
-                        @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que trae el archivo externo, una vez por grupo como el detalle *@
-                        <td>@(f.Primera?f.Par.UsuarioExterno:"")</td>
-                        <td>@f.Par.FechaExtracto.ToString("dd/MM/yyyy")</td><td class="numeric">@FormatoImporte.Absoluto(f.Par.ImporteExtracto)</td><td>@f.Par.ConceptoFinalExtracto</td><td>@f.Par.TipoMatch</td></tr></Virtualize></tbody></table></div>
-                    <p class="note">Desconciliar deshace el grupo completo del registro externo elegido.</p>}
+                else
+                {
+                    @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - Grilla Syncfusion con alto fijo: el encabezado queda fijo dentro de su marco y las filas se desplazan por debajo (virtualizadas) *@
+                    <div class="grilla-conc"><SfGrid TValue="FilaPar" DataSource="filasPares" Height="560px" EnableVirtualization="true" EnableHover="true" AllowSelection="true" RowHeight="44">
+                        <GridSelectionSettings Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" Type="Syncfusion.Blazor.Grids.SelectionType.Single" />
+                        <GridEvents TValue="FilaPar" RowSelected="ParElegido" />
+                        <GridColumns>
+                            <GridColumn HeaderText="Fecha externo" Width="120"><Template>@(((FilaPar)context).Primera?((FilaPar)context).Par.FechaExterno.ToString("dd/MM/yyyy"):"")</Template></GridColumn>
+                            <GridColumn HeaderText="Importe externo" TextAlign="TextAlign.Right" Width="140"><Template>@(((FilaPar)context).Primera?FormatoImporte.Absoluto(((FilaPar)context).Par.ImporteExterno):"")</Template></GridColumn>
+                            <GridColumn HeaderText="Detalle" ClipMode="ClipMode.EllipsisWithTooltip"><Template>@(((FilaPar)context).Primera?((FilaPar)context).Par.DetalleExterno:"")</Template></GridColumn>
+                            @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que trae el archivo externo, una vez por grupo como el detalle *@
+                            <GridColumn HeaderText="Usuario" Width="130"><Template>@(((FilaPar)context).Primera?((FilaPar)context).Par.UsuarioExterno:"")</Template></GridColumn>
+                            <GridColumn HeaderText="Fecha extracto" Width="120"><Template>@(((FilaPar)context).Par.FechaExtracto.ToString("dd/MM/yyyy"))</Template></GridColumn>
+                            <GridColumn HeaderText="Importe extracto" TextAlign="TextAlign.Right" Width="140"><Template>@FormatoImporte.Absoluto(((FilaPar)context).Par.ImporteExtracto)</Template></GridColumn>
+                            <GridColumn HeaderText="Concepto final" ClipMode="ClipMode.EllipsisWithTooltip"><Template>@(((FilaPar)context).Par.ConceptoFinalExtracto)</Template></GridColumn>
+                            <GridColumn HeaderText="Tipo" Width="130"><Template>@(((FilaPar)context).Par.TipoMatch)</Template></GridColumn>
+                        </GridColumns>
+                    </SfGrid></div>
+                    <p class="note">Desconciliar deshace el grupo completo del registro externo elegido.</p>
+                }
             </section>
         }
         else
@@ -80,10 +97,21 @@ else
             <section class="panel"><div class="actions" style="justify-content:space-between;margin:0 0 8px"><h3 style="margin:0">Archivo externo — pendientes (@pendientesExternos.ToString("N0",ar))</h3>
                     <label class="check"><input type="checkbox" @bind="verExternosConciliados" @bind:after="ActualizarVistaExternos" /> Ver también los conciliados</label></div>
                 @if(externosVista.Count==0){<div class="empty"><h2>No quedan registros externos pendientes</h2><p class="muted">Todos los registros del archivo externo están conciliados.</p></div>}
-                else{<div class="table-wrap tall" style="max-height:460px"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Usuario</th><th class="numeric">Importe</th><th>Estado</th></tr></thead>
-                    @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 5 - El registro elegido se pinta fuerte (clase activa) y se puede elegir con el teclado (Tab, Enter o Espacio) *@
-                    <tbody><Virtualize Items="externosVista" Context="x" ItemSize="48"><tr class="@(selExterno==x.Id?"activa":"")" tabindex="0" aria-selected="@(selExterno==x.Id)" @onclick="()=>ElegirExternoItem(x)" @onkeydown="e=>TeclaExterno(e,x)"><td>@x.Fecha.ToString("dd/MM/yyyy")</td><td>@x.Detalle</td><td>@x.Usuario</td><td class="numeric">@FormatoImporte.Absoluto(x.Importe)</td>
-                        <td>@if(x.Conciliado){<span class="badge ok">Conciliado</span>}else{<span class="badge warn">Pendiente</span>}</td></tr></Virtualize></tbody></table></div>}</section>
+                else
+                {
+                    @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 5, 10 - Grilla Syncfusion: encabezado fijo en su marco, selección de fila fuerte y navegable con el teclado (flechas) *@
+                    <div class="grilla-conc"><SfGrid @ref="gridExternos" TValue="ConciliacionItemExterno" DataSource="externosVista" Height="460px" EnableVirtualization="true" EnableHover="true" AllowSelection="true" RowHeight="44">
+                        <GridSelectionSettings Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" Type="Syncfusion.Blazor.Grids.SelectionType.Single" />
+                        <GridEvents TValue="ConciliacionItemExterno" RowSelected="ExternoElegido" />
+                        <GridColumns>
+                            <GridColumn Field="@nameof(ConciliacionItemExterno.Fecha)" HeaderText="Fecha" Format="dd/MM/yyyy" Type="ColumnType.Date" Width="105" />
+                            <GridColumn Field="@nameof(ConciliacionItemExterno.Detalle)" HeaderText="Detalle" ClipMode="ClipMode.EllipsisWithTooltip" />
+                            <GridColumn Field="@nameof(ConciliacionItemExterno.Usuario)" HeaderText="Usuario" Width="110" ClipMode="ClipMode.EllipsisWithTooltip" />
+                            <GridColumn HeaderText="Importe" TextAlign="TextAlign.Right" Width="130"><Template>@FormatoImporte.Absoluto(((ConciliacionItemExterno)context).Importe)</Template></GridColumn>
+                            <GridColumn HeaderText="Estado" Width="105"><Template>@if(((ConciliacionItemExterno)context).Conciliado){<span class="badge ok">Conciliado</span>}else{<span class="badge warn">Pendiente</span>}</Template></GridColumn>
+                        </GridColumns>
+                    </SfGrid></div>
+                }</section>
             <section class="panel">
                 <div class="tabs"><button class="@(pestana==Pestana.Concepto?"active":"")" @onclick="()=>CambiarPestana(Pestana.Concepto)">Con concepto seleccionado (@conConcepto.Count.ToString("N0",ar))</button><button class="@(pestana==Pestana.Resto?"active":"")" @onclick="()=>CambiarPestana(Pestana.Resto)">Resto del extracto (@resto.Count.ToString("N0",ar))</button></div>
                 @{
@@ -100,11 +128,27 @@ else
                 }
                 else if(lista.Count>0){<div class="sugeridos muted">Elegí un registro externo de la izquierda: los movimientos con su importe se marcan y suben al principio.</div>}
                 @if(lista.Count==0){<div class="empty"><h2>No hay movimientos pendientes</h2><p class="muted">@(pestana==Pestana.Concepto?"Ningún movimiento de los conceptos elegidos queda sin conciliar.":"Todo el extracto de la sesión está conciliado.")</p></div>}
-                else{<div class="table-wrap tall" style="max-height:460px;margin-top:14px"><table><thead><tr><th style="width:36px"></th><th>Perfil</th><th>Fecha</th><th>Concepto original</th><th>Concepto estándar</th><th class="numeric">Débitos</th><th class="numeric">Créditos</th><th>Concepto final</th><th>Cuenta final</th></tr></thead>
-                    <tbody><Virtualize Items="lista" Context="m" ItemSize="48"><tr class="@ClaseMovimiento(m)"><td><input type="checkbox" aria-label="Elegir movimiento" checked="@selMovimientos.Contains(m.Id)" @onchange="e=>MarcarMovimiento(m.Id,(bool)e.Value!)" /></td><td>@m.NombreBanco</td><td>@m.Fecha.ToString("dd/MM/yyyy")</td><td>@m.ConceptoOriginal</td>
-                        @* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia «Validar»: concepto marcado y sin cuenta final *@
-                        <td>@if(m.ConceptoEstandar==ConceptosBancarios.PendienteHomologar){<span class="badge warn">Pendiente de homologar</span>}else{@m.ConceptoEstandar@if(EsAValidar(m)){<br /><span class="badge warn" title="El concepto requiere validación: elegí el concepto final con «Cambiar concepto…» para completar la cuenta.">Validar</span>}}</td>
-                        <td class="numeric @(FormatoImporte.EsCero(m.Debitos)?"cero":"")">@FormatoImporte.Absoluto(m.Debitos)</td><td class="numeric @(FormatoImporte.EsCero(m.Creditos)?"cero":"")">@FormatoImporte.Absoluto(m.Creditos)</td><td>@m.ConceptoFinal</td><td>@m.CuentaFinal</td></tr></Virtualize></tbody></table></div>}
+                else
+                {
+                    @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - Grilla Syncfusion con casillas de selección múltiple (se conserva por Id al ordenar o desplazar). El tilde de «seleccionar todo» se oculta: conciliar exige una suma exacta, no todo el extracto. *@
+                    <div class="grilla-conc grilla-movs"><SfGrid @ref="gridMovimientos" TValue="MovimientoProcesado" DataSource="lista" Height="460px" EnableVirtualization="true" EnableHover="true" AllowSelection="true" RowHeight="44">
+                        <GridSelectionSettings Mode="Syncfusion.Blazor.Grids.SelectionMode.Row" Type="Syncfusion.Blazor.Grids.SelectionType.Multiple" CheckboxOnly="true" PersistSelection="true" />
+                        <GridEvents TValue="MovimientoProcesado" RowSelected="MovimientoMarcado" RowDeselected="MovimientoDesmarcado" RowDataBound="FilaMovimiento" />
+                        <GridColumns>
+                            <GridColumn Type="ColumnType.CheckBox" Width="46" />
+                            <GridColumn Field="@nameof(MovimientoProcesado.Id)" IsPrimaryKey="true" Visible="false" />
+                            <GridColumn Field="@nameof(MovimientoProcesado.NombreBanco)" HeaderText="Perfil" Width="120" ClipMode="ClipMode.EllipsisWithTooltip" />
+                            <GridColumn Field="@nameof(MovimientoProcesado.Fecha)" HeaderText="Fecha" Format="dd/MM/yyyy" Type="ColumnType.Date" Width="105" />
+                            <GridColumn Field="@nameof(MovimientoProcesado.ConceptoOriginal)" HeaderText="Concepto original" Width="220" ClipMode="ClipMode.EllipsisWithTooltip" />
+                            @* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia «Validar»: concepto marcado y sin cuenta final *@
+                            <GridColumn HeaderText="Concepto estándar" Width="190"><Template>@{var m=(MovimientoProcesado)context;}@if(m.ConceptoEstandar==ConceptosBancarios.PendienteHomologar){<span class="badge warn">Pendiente de homologar</span>}else{@m.ConceptoEstandar@if(EsAValidar(m)){<span class="badge warn" title="El concepto requiere validación: elegí el concepto final con «Cambiar concepto…» para completar la cuenta.">Validar</span>}}</Template></GridColumn>
+                            <GridColumn HeaderText="Débitos" TextAlign="TextAlign.Right" Width="120"><Template>@{var d=(MovimientoProcesado)context;}<span class="@(FormatoImporte.EsCero(d.Debitos)?"cero":"")">@FormatoImporte.Absoluto(d.Debitos)</span></Template></GridColumn>
+                            <GridColumn HeaderText="Créditos" TextAlign="TextAlign.Right" Width="120"><Template>@{var c=(MovimientoProcesado)context;}<span class="@(FormatoImporte.EsCero(c.Creditos)?"cero":"")">@FormatoImporte.Absoluto(c.Creditos)</span></Template></GridColumn>
+                            <GridColumn Field="@nameof(MovimientoProcesado.ConceptoFinal)" HeaderText="Concepto final" Width="180" ClipMode="ClipMode.EllipsisWithTooltip" />
+                            <GridColumn Field="@nameof(MovimientoProcesado.CuentaFinal)" HeaderText="Cuenta final" Width="130" ClipMode="ClipMode.EllipsisWithTooltip" />
+                        </GridColumns>
+                    </SfGrid></div>
+                }
             </section>
         </div>
         <div class="sum"><span>Registro externo seleccionado: <strong>@(externoElegido==null?"—":FormatoImporte.Absoluto(externoElegido.Importe))</strong></span><span>Movimientos seleccionados (@selMovimientos.Count): <strong>@FormatoImporte.Absoluto(totalSeleccion)</strong></span>
@@ -144,6 +188,18 @@ else
     Vista vista=Vista.Pendientes; bool verExternosConciliados; List<ConciliacionItemExterno> externosVista=new();
     void ActualizarVistaExternos()=>externosVista=verExternosConciliados?externos:externos.Where(x=>!x.Conciliado).ToList();
     void CambiarVista(Vista v){vista=v;}
+    // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - Eventos de las grillas Syncfusion: el registro externo elegido, los movimientos marcados con casilla y el par elegido
+    SfGrid<ConciliacionItemExterno>? gridExternos; SfGrid<MovimientoProcesado>? gridMovimientos;
+    async Task ExternoElegido(RowSelectEventArgs<ConciliacionItemExterno> a)
+    {
+        if(a.Data==null||a.Data.Id==selExterno)return;
+        ElegirExternoItem(a.Data);
+        if(gridMovimientos!=null)await gridMovimientos.ClearSelectionAsync();
+    }
+    void MovimientoMarcado(RowSelectEventArgs<MovimientoProcesado> a){if(a.Data!=null){selMovimientos.Add(a.Data.Id);RecalcularSeleccion();}}
+    void MovimientoDesmarcado(RowDeselectEventArgs<MovimientoProcesado> a){if(a.Data!=null){selMovimientos.Remove(a.Data.Id);RecalcularSeleccion();}}
+    void FilaMovimiento(RowDataBoundEventArgs<MovimientoProcesado> a){var c=ClaseMovimiento(a.Data);foreach(var k in c.Split(' ',StringSplitOptions.RemoveEmptyEntries))if(k!="sel")a.Row.AddClass(new[]{k});}
+    void ParElegido(RowSelectEventArgs<FilaPar> a){if(a.Data!=null)selPar=a.Data.Par.Id;}
     void TeclaExterno(KeyboardEventArgs e,ConciliacionItemExterno x){if(e.Key=="Enter"||e.Key==" ")ElegirExternoItem(x);}
     // Los candidatos del externo elegido van primero: exactos (fecha e importe), después sólo importe, y el resto en su orden. Se recalcula sólo si cambia el externo o la lista.
     List<MovimientoProcesado>? cacheBase; int cacheSel=-1,cacheFull,cacheImp; List<MovimientoProcesado> cacheVista=new();
@@ -323,7 +379,7 @@ else
         finally{ocupado=false;}
     }
     // ---- selección ----
-    void CambiarPestana(Pestana p){pestana=p;}
+    void CambiarPestana(Pestana p){pestana=p;selMovimientos.Clear();RecalcularSeleccion();} // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - Cada pestaña tiene su lista: la selección de casillas no se arrastra de una a otra
     void ElegirExternoItem(ConciliacionItemExterno x){if(x.Conciliado)return;selExterno=x.Id;selMovimientos.Clear();RecalcularSeleccion();}
     void MarcarMovimiento(int id,bool on){if(on)selMovimientos.Add(id);else selMovimientos.Remove(id);RecalcularSeleccion();}
     void RecalcularSeleccion(){totalSeleccion=resto.Where(m=>selMovimientos.Contains(m.Id)).Sum(ComparadorConciliacion.ImporteEfectivo);}
