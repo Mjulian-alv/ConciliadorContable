@@ -2015,3 +2015,9 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 **Líneas:** 10 las tres grillas de la conciliación externa web (externos pendientes, movimientos Concepto/Resto, conciliados) pasan a `SfGrid` de Syncfusion 34.2.2 con alto fijo, así el encabezado queda fijo dentro de su marco · 11 la franja de la sesión con los archivos y sus botones queda fija arriba al bajar por la página · 12 el menú lateral se contrae a íconos con un botón ☰ en la barra superior y recuerda la elección en el navegador.
 
 **Ejecutado:** paquetes `Syncfusion.Blazor.Grid`/`Themes` 34.2.2 (mapeo `Syncfusion.*` en `NuGet.Config`), registro de licencia desde la clave `SyncfusionLicenseKey`, tema y script en `App.razor`. **La clave NO está en el repo (es público):** va en el `appsettings` del servidor o en la variable de entorno `SyncfusionLicenseKey`; sin ella la web muestra el aviso de versión de prueba de Syncfusion. Selección por teclado y por casillas, candidatos por importe resaltados y columna Usuario se conservan. Verificado en el navegador con datos de prueba (3.018 movimientos): encabezados fijos, franja fija, selección, candidatos y colapso del menú. `AgrupadorWeb.Tests` 139/139. Sin cambios de base: no está publicado (haría falta una versión nueva).
+
+## TAREA 00271 — 10/12/2026
+
+**Pedido:** «publicala asi la pruebo» (publicar las líneas 10 a 12 de la 00268).
+
+**Ejecutado:** versión **1.4.0** (MENOR: funcionalidad nueva; no cambia el esquema) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.4.0.sql` (sólo registra la versión). Paquetes `output/ConciliadorContable-1.4.0-{web,escritorio}.rar` y `output/LEEME-1.4.0.txt`. Tag `v1.4.0`. No se pushea ni se mergea; la 00268 sigue abierta.
