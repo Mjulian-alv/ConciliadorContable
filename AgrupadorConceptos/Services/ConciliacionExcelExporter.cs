@@ -29,7 +29,8 @@ namespace AgrupadorConceptos.Services
         {
             var libro = new XLWorkbook();
             var conciliados = libro.Worksheets.Add("Conciliados");
-            string[] titulos = { "Fecha Externo", "Importe Externo", "Detalle", "Fecha Extracto", "Importe Extracto",
+            // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Columna «Usuario» (del archivo externo) después del detalle: las de la derecha se corren una
+            string[] titulos = { "Fecha Externo", "Importe Externo", "Detalle", "Usuario", "Fecha Extracto", "Importe Extracto",
                 "Concepto Final", "Tipo Match" };
             for (int c = 0; c < titulos.Length; c++) conciliados.Cell(1, c + 1).Value = titulos[c];
             int fila = 2;
@@ -43,23 +44,25 @@ namespace AgrupadorConceptos.Services
                         EscribirFecha(conciliados, fila, 1, par.FechaExterno);
                         conciliados.Cell(fila, 2).Value = par.ImporteExterno;
                         conciliados.Cell(fila, 3).Value = par.DetalleExterno ?? "";
+                        conciliados.Cell(fila, 4).Value = par.UsuarioExterno ?? "";
                     }
-                    EscribirFecha(conciliados, fila, 4, par.FechaExtracto);
-                    conciliados.Cell(fila, 5).Value = Math.Abs(par.ImporteExtracto); // Fecha: 14/10/2026 - TAREA: 00097 - Linea: 7 - El Excel lleva importes en valor absoluto, también los que se guardaron con signo.
-                    conciliados.Cell(fila, 6).Value = par.ConceptoFinalExtracto ?? "";
-                    conciliados.Cell(fila, 7).Value = par.TipoMatch ?? "";
+                    EscribirFecha(conciliados, fila, 5, par.FechaExtracto);
+                    conciliados.Cell(fila, 6).Value = Math.Abs(par.ImporteExtracto); // Fecha: 14/10/2026 - TAREA: 00097 - Linea: 7 - El Excel lleva importes en valor absoluto, también los que se guardaron con signo.
+                    conciliados.Cell(fila, 7).Value = par.ConceptoFinalExtracto ?? "";
+                    conciliados.Cell(fila, 8).Value = par.TipoMatch ?? "";
                     fila++;
                     primero = false;
                 }
             }
             conciliados.Column(2).Style.NumberFormat.Format = "#,##0.00";
-            conciliados.Column(5).Style.NumberFormat.Format = "#,##0.00";
+            conciliados.Column(6).Style.NumberFormat.Format = "#,##0.00";
 
             var pendientes = libro.Worksheets.Add("Pendientes");
             pendientes.Cell(1, 1).Value = "Origen";
             pendientes.Cell(1, 2).Value = "Fecha";
             pendientes.Cell(1, 3).Value = "Importe";
             pendientes.Cell(1, 4).Value = "Detalle / Concepto";
+            pendientes.Cell(1, 5).Value = "Usuario"; // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario del registro externo (vacío para el extracto, que no lo trae)
             int pendienteFila = 2;
             foreach (var externo in pendientesExternos)
             {
@@ -67,6 +70,7 @@ namespace AgrupadorConceptos.Services
                 EscribirFecha(pendientes, pendienteFila, 2, externo.Fecha);
                 pendientes.Cell(pendienteFila, 3).Value = externo.Importe;
                 pendientes.Cell(pendienteFila, 4).Value = externo.Detalle ?? "";
+                pendientes.Cell(pendienteFila, 5).Value = externo.Usuario ?? "";
                 pendienteFila++;
             }
             foreach (var movimiento in pendientesExtracto)

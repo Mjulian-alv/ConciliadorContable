@@ -19,6 +19,7 @@ namespace AgrupadorConceptos.Data
             return cn.Query<ConciliacionPar>(@"
                 SELECT p.*, 
                        e.Fecha  AS FechaExterno,  e.Importe AS ImporteExterno, e.Detalle AS DetalleExterno,
+                       e.Usuario AS UsuarioExterno, -- Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario del archivo externo
                        m.Fecha  AS FechaExtracto, 
                        CASE WHEN m.Debitos <> 0 THEN m.Debitos ELSE m.Creditos END AS ImporteExtracto,
                        m.ConceptoFinal AS ConceptoFinalExtracto
@@ -50,10 +51,10 @@ namespace AgrupadorConceptos.Data
             // Fecha: 13/10/2026 - TAREA: 00083 - Linea: 1 - Operar sobre días tipados evita reinterpretaciones culturales.
             foreach (var item in itemsExternos)
             {
-                var p=new DynamicParameters(new {IdSesion=id,item.Importe,item.Detalle});
+                var p=new DynamicParameters(new {IdSesion=id,item.Importe,item.Detalle,item.Usuario}); // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - El usuario del archivo externo se guarda
                 p.Add("Fecha",item.Fecha.Date,System.Data.DbType.Date);
-                cn.Execute(@"INSERT INTO bancos.ConciliacionItemsExternos (IdSesion, Fecha, Importe, Detalle, Conciliado)
-                    VALUES (@IdSesion, @Fecha, @Importe, @Detalle, 0)",p,tx);
+                cn.Execute(@"INSERT INTO bancos.ConciliacionItemsExternos (IdSesion, Fecha, Importe, Detalle, Usuario, Conciliado)
+                    VALUES (@IdSesion, @Fecha, @Importe, @Detalle, @Usuario, 0)",p,tx);
             }
             tx.Commit();
             return cn.QuerySingle<ConciliacionSesion>("SELECT * FROM bancos.ConciliacionSesiones WHERE Id = @Id", new { Id = id });

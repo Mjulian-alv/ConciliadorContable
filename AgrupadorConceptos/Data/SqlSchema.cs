@@ -155,6 +155,10 @@ CREATE TABLE bancos.ConciliacionItemsExternos (
     Conciliado BIT NOT NULL CONSTRAINT DF_ItemsExt_Conciliado DEFAULT 0
 );
 
+-- Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que trae el archivo externo (ERP), opcional
+IF COL_LENGTH(N'bancos.ConciliacionItemsExternos', N'Usuario') IS NULL
+    ALTER TABLE bancos.ConciliacionItemsExternos ADD Usuario NVARCHAR(100) NULL;
+
 IF OBJECT_ID(N'bancos.ConciliacionPares', N'U') IS NULL
 CREATE TABLE bancos.ConciliacionPares (
     Id                    INT IDENTITY(1,1) CONSTRAINT PK_ConciliacionPares PRIMARY KEY,

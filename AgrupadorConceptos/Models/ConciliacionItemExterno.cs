@@ -11,5 +11,7 @@ namespace AgrupadorConceptos.Models
         public decimal Importe { get; set; }
         public string Detalle { get; set; }
         public bool Conciliado { get; set; }
+        // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que viene en el archivo externo (opcional)
+        public string Usuario { get; set; }
     }
 }

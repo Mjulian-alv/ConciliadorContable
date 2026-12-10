@@ -171,7 +171,7 @@ namespace AgrupadorConceptos
         {
             string nombre = e.CellElement?.ColumnInfo?.Name;
             if (nombre == null || e.CellElement.Value == null) return;
-            if (sender == dgvConciliados && nombre is "FechaExterno" or "ImporteExterno" or "DetalleExterno")
+            if (sender == dgvConciliados && nombre is "FechaExterno" or "ImporteExterno" or "DetalleExterno" or "UsuarioExterno") // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - El usuario del externo se muestra una sola vez por grupo, como el detalle
             {
                 var par = e.Row.DataBoundItem as ConciliacionPar;
                 var primera = FilasDatosVisibles(dgvConciliados.ChildRows)

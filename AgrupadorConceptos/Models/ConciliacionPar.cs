@@ -24,6 +24,8 @@ namespace AgrupadorConceptos.Models
         public System.DateTime FechaExterno { get; set; }
         public decimal ImporteExterno { get; set; }
         public string DetalleExterno { get; set; }
+        // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario del registro externo, para la grilla y el Excel
+        public string UsuarioExterno { get; set; }
         // Fecha: 13/10/2026 - TAREA: 00083 - Linea: 1 - Operar sobre días tipados evita reinterpretaciones culturales.
         public System.DateTime FechaExtracto { get; set; }
         public decimal ImporteExtracto { get; set; }

@@ -156,8 +156,8 @@ internal static class ConciliacionSeguraTests
             var hoja = libro.Worksheet("Conciliados");
             if (hoja.Cell(2, 2).GetValue<decimal>() != 100m || !hoja.Cell(3, 2).IsEmpty())
                 throw new Exception("Importe externo duplicado en grupo.");
-            if (hoja.Cell(2, 1).DataType != XLDataType.DateTime || hoja.Cell(2, 5).DataType != XLDataType.Number ||
-                hoja.Cell(3, 4).GetDateTime() != new DateTime(2026,9,3) || hoja.Cell(3, 4).Style.DateFormat.Format != "dd/mm/yyyy")
+            if (hoja.Cell(2, 1).DataType != XLDataType.DateTime || hoja.Cell(2, 6).DataType != XLDataType.Number ||
+                hoja.Cell(3, 5).GetDateTime() != new DateTime(2026,9,3) || hoja.Cell(3, 5).Style.DateFormat.Format != "dd/mm/yyyy")
                 throw new Exception("Tipos o formato de fecha perdidos en Excel.");
         }
         finally { File.Delete(ruta); }
