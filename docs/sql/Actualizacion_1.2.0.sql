@@ -75,13 +75,9 @@ BEGIN
 END
 GO
 
--- Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que trae el archivo externo (ERP), opcional. Las sesiones ya creadas quedan con Usuario NULL.
-IF COL_LENGTH(N'bancos.ConciliacionItemsExternos', N'Usuario') IS NULL
-    ALTER TABLE bancos.ConciliacionItemsExternos ADD Usuario NVARCHAR(100) NULL;
-GO
-
 -- Registra la 1.2.0 salvo que la base ya esté en esa versión o en una posterior (se compara por número, no por texto).
 -- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 4): sólo registra la versión si la migración quedó completa; si un lote falló (p. ej. sin ALTER sobre la tabla) avisa y no registra.
+-- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Columna de la marca «requiere validación»
 IF COL_LENGTH(N'bancos.ConceptosEstandar', N'RequiereValidacion') IS NULL
    OR OBJECT_ID(N'bancos.ConceptosEstandarHistorial', N'U') IS NULL
    OR NOT EXISTS (SELECT 1 FROM sys.triggers WHERE name = N'TR_MovimientosArchivo_Historial' AND OBJECT_DEFINITION(object_id) LIKE N'%CuentaFinal%')

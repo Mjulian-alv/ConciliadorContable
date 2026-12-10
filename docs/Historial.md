@@ -1999,3 +1999,9 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 **Líneas:** 4 la lista de externos de la web muestra sólo pendientes (tilde para ver los conciliados) · 5 el externo elegido se ve fuerte y se elige con el teclado · 6 con un externo elegido, los candidatos por importe suben al principio, con colores más marcados y su cantidad · 7 pestañas principales «Pendientes / Conciliados» como el escritorio · 8 el lector de CSV detecta la codificación (UTF-8 o Windows-1252; antes rompía eñes y acentos) · 9 la columna opcional «Usuario» del archivo externo se guarda (`bancos.ConciliacionItemsExternos.Usuario`), se ve en las grillas y sale en las dos hojas del Excel (en «Conciliados» después del Detalle: las columnas de la derecha se corren una).
 
 **Notas:** las sesiones ya creadas quedan con Usuario vacío (hay que volver a crearlas con el archivo para tenerlo). El esquema cambió después de armar los paquetes 1.2.0: hay que publicar una versión nueva (1.2.1/1.3.0) para llevarlo. Pruebas: `AgrupadorWeb.Tests` 139/139; `FechasBancarias.Tests` OK; `Homologador.Tests` sigue fallando en `ProbarVentana` como en `main`. No se vio la web en ejecución.
+
+## TAREA 00270 — 10/12/2026
+
+**Pedido:** «Sí, publicá» (publicar las líneas 4 a 9 de la 00268).
+
+**Ejecutado:** versión **1.3.0** (MENOR: columna nueva `ConciliacionItemsExternos.Usuario`) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.3.0.sql` (requiere la 1.2.0; el script 1.2.0 quedó como se publicó). Paquetes en `output/` (fuera de git): `ConciliadorContable-1.3.0-web.rar` (29 MB) y `ConciliadorContable-1.3.0-escritorio.rar` (69 MB), con `LEEME-1.3.0.txt` y el script. Ensamblados publicados: 1.3.0. Sin `secrets.config` en las carpetas ni en los `.rar`. Tag local `v1.3.0` sobre `feature/00268` (**sin mergear a `main` ni pushear**). No se probó lo publicado contra una base real.
