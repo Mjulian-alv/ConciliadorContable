@@ -32,7 +32,7 @@ internal static class PresentacionTests
                 new ConciliacionPar{IdSesion=1,IdItemExterno=1,FechaExterno=new(2026,4,3),FechaExtracto=new(2026,4,4),ImporteExterno=100,ImporteExtracto=40}},Array.Empty<ConciliacionItemExterno>(),Array.Empty<MovimientoProcesado>(),path);
             using var wb=new XLWorkbook(path);var ws=wb.Worksheet("Conciliados");
             Program.Check(ws.Cell(2,1).DataType==XLDataType.DateTime && ws.Cell(2,1).GetFormattedString()=="03/04/2026","Excel debe guardar fecha y aplicar formato");
-            Program.Check(ws.Cell(3,1).IsEmpty() && ws.Cell(3,2).IsEmpty() && ws.Cell(2,4).GetDateTime()<ws.Cell(3,4).GetDateTime(),"Grupo duplicado u orden textual");
+            Program.Check(ws.Cell(3,1).IsEmpty() && ws.Cell(3,2).IsEmpty() && ws.Cell(2,5).GetDateTime()<ws.Cell(3,5).GetDateTime(),"Grupo duplicado u orden textual");
         }finally{File.Delete(path);}
         Console.WriteLine("OK: fechas tipadas en grillas y Excel, perfil y grupos 1:N");
     }

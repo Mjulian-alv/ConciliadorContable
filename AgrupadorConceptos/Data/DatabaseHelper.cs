@@ -63,8 +63,17 @@ namespace AgrupadorConceptos.Data
             {
                 cn.Execute(SqlSchema.Ddl);
                 // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 2 - CREATE TRIGGER no puede ir dentro del lote del esquema
-                if (cn.ExecuteScalar<int>("SELECT COUNT(*) FROM sys.triggers WHERE name = N'TR_MovimientosArchivo_Historial'") == 0)
+                // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - El trigger de movimientos se reemplaza si es el viejo (no audita CuentaFinal)
+                // No se hace CREATE OR ALTER en cada arranque a propósito: el usuario SQL de la aplicación puede no tener ALTER sobre la
+                // tabla y el módulo dejaría de abrir. Sólo se reemplaza cuando falta o su definición todavía no nombra CuentaFinal.
+                // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 3): una definición NULL es que el login no puede verla, no que sea vieja: no se reemplaza.
+                if (cn.ExecuteScalar<int>(@"SELECT COUNT(*) FROM sys.triggers t
+                        WHERE t.name = N'TR_MovimientosArchivo_Historial'
+                          AND (OBJECT_DEFINITION(t.object_id) IS NULL OR OBJECT_DEFINITION(t.object_id) LIKE N'%CuentaFinal%')") == 0)
                     cn.Execute(SqlSchema.TriggerHistorial);
+                // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Trigger del historial de conceptos estándar
+                if (cn.ExecuteScalar<int>("SELECT COUNT(*) FROM sys.triggers WHERE name = N'TR_ConceptosEstandar_Historial'") == 0)
+                    cn.Execute(SqlSchema.TriggerHistorialConceptos);
             }
             catch (SqlException ex) when (ex.Number == 2714)
             {

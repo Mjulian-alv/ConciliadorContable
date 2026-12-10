@@ -107,6 +107,62 @@ namespace AgrupadorConceptos
             _resumenSeleccion.Text = $"Seleccionados: {movimientos.Count}  ·  Total seleccionado: {total.ToString("N2", CulturaArgentina)}  ·  Importe externo: {externo.ToString("N2", CulturaArgentina)}  ·  Diferencia: {(externo - total).ToString("N2", CulturaArgentina)}";
             btnConciliarManual.Enabled = _sesionActiva?.Estado == "EnProceso" && _externoSeleccionado != null &&
                 movimientos.Count > 0 && total == externo;
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar concepto: sesión en proceso y al menos un movimiento seleccionado
+            btnCambiarConcepto.Enabled = _sesionActiva?.Estado == "EnProceso" && movimientos.Count > 0;
+        }
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Conceptos que requieren validación, para la insignia «Validar» de las grillas del extracto
+        private HashSet<string> _conceptosAValidar = new(StringComparer.OrdinalIgnoreCase);
+
+        private bool EsAValidar(MovimientoProcesado m) =>
+            m.ConceptoEstandar != ConceptosBancarios.PendienteHomologar && string.IsNullOrWhiteSpace(m.CuentaFinal)
+            && !string.IsNullOrEmpty(m.ConceptoEstandar) && _conceptosAValidar.Contains(m.ConceptoEstandar);
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar el concepto final de los movimientos seleccionados y completar su cuenta
+        private void btnCambiarConcepto_Click(object sender, EventArgs e)
+        {
+            if (_sesionActiva == null) return;
+            var movimientos = MovimientosSeleccionados();
+            if (movimientos.Count == 0)
+            { MessageBox.Show("Seleccione movimientos del extracto.", "Aviso", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+
+            List<ConceptoEstandarListado> conceptos;
+            HashSet<string> conceptosSesion;
+            try
+            {
+                conceptos = HomologacionStorage.ObtenerListadoConceptosEstandar();
+                conceptosSesion = (JsonSerializer.Deserialize<List<string>>(_sesionActiva.ConceptosJson ?? "[]") ?? new List<string>())
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+            }
+            catch (Exception ex)
+            { MessageBox.Show($"No se pudieron leer los conceptos estándar: {ex.Message}", "Error", MessageBoxButtons.OK, MessageBoxIcon.Error); return; }
+            if (conceptos.Count == 0)
+            {
+                MessageBox.Show("No hay conceptos estándar. Homologue un movimiento desde el Procesador para crear uno.",
+                    "Cambiar concepto", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+
+            using var dlg = new CambiarConceptoDialog(movimientos.Count, conceptos, c => conceptosSesion.Contains(c.Nombre));
+            if (dlg.ShowDialog(this) != DialogResult.OK || dlg.Concepto == null) return;
+
+            try
+            {
+                var r = ConciliacionExternService.CambiarConceptoFinal(_sesionActiva.Id, movimientos.Select(m => m.Id).ToArray(), dlg.Concepto.Id);
+                string cuenta = r.Cuenta.Length > 0 ? $"Cuenta final: {r.Cuenta}."
+                    : r.RequiereValidacion ? "El concepto requiere validación: la cuenta final quedó vacía."
+                    : "El concepto no tiene cuenta: la cuenta final quedó vacía.";
+                MessageBox.Show($"{r.Cambiados} movimiento(s) pasaron a «{r.Concepto}». {cuenta}" +
+                    (r.FueraDeLosConceptosDeLaSesion ? " Ya no figuran en «Pendiente»: están en «Resto del extracto»." : ""),
+                    "Cambiar concepto", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+            catch (Exception ex)
+            {
+                // Es una transacción: ante cualquier rechazo (apareado, conciliado, blindado, sesión finalizada) no se guardó nada.
+                MessageBox.Show($"{ex.Message}\r\nNo se guardó ningún cambio.", "No se pudo cambiar el concepto final",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            RefrescarGrillas();
         }
 
         private static readonly System.Globalization.CultureInfo CulturaArgentina = new("es-AR");
@@ -115,13 +171,20 @@ namespace AgrupadorConceptos
         {
             string nombre = e.CellElement?.ColumnInfo?.Name;
             if (nombre == null || e.CellElement.Value == null) return;
-            if (sender == dgvConciliados && nombre is "FechaExterno" or "ImporteExterno" or "DetalleExterno")
+            if (sender == dgvConciliados && nombre is "FechaExterno" or "ImporteExterno" or "DetalleExterno" or "UsuarioExterno") // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - El usuario del externo se muestra una sola vez por grupo, como el detalle
             {
                 var par = e.Row.DataBoundItem as ConciliacionPar;
                 var primera = FilasDatosVisibles(dgvConciliados.ChildRows)
                     .Select(f => f.DataBoundItem as ConciliacionPar)
                     .FirstOrDefault(p => p?.IdSesion == par?.IdSesion && p?.IdItemExterno == par?.IdItemExterno);
                 if (primera?.Id != par?.Id) { e.CellElement.Text = ""; return; }
+            }
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia «Validar» junto al concepto estándar: concepto marcado y sin cuenta final
+            if (nombre == "ConceptoEstandar" && (sender == dgvExtractoPendiente || sender == dgvExtractoSinConcepto)
+                && e.Row?.DataBoundItem is MovimientoProcesado movimiento && EsAValidar(movimiento))
+            {
+                e.CellElement.Text = $"{movimiento.ConceptoEstandar}  ·  Validar";
+                return;
             }
             if (nombre is "Fecha" or "FechaExterno" or "FechaExtracto")
             {
@@ -444,6 +507,10 @@ namespace AgrupadorConceptos
         private void RefrescarGrillas()
         {
             if (_sesionActiva == null) { LimpiarGrillas(); return; }
+
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Se relee la marca de los conceptos junto con las grillas
+            try { _conceptosAValidar = HomologacionStorage.ObtenerConceptosQueRequierenValidacion(); }
+            catch (Exception) { _conceptosAValidar = new HashSet<string>(StringComparer.OrdinalIgnoreCase); }
 
             // Tab pendientes — externo
             dgvExternoPendiente.DataSource = ConciliacionExternService.ObtenerItemsPendientes(_sesionActiva.Id);

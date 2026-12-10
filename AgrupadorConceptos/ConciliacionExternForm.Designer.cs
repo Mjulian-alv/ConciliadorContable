@@ -75,6 +75,7 @@ namespace AgrupadorConceptos
             pnlAcciones = new Panel();
             btnAutoConciliar = new Button();
             btnConciliarManual = new Button();
+            btnCambiarConcepto = new Button();
             btnDesconciliar = new Button();
             btnFinalizar = new Button();
             btnExportar = new Button();
@@ -468,6 +469,7 @@ namespace AgrupadorConceptos
             pnlAcciones.Controls.Add(_resumenSeleccion);
             pnlAcciones.Controls.Add(btnAutoConciliar);
             pnlAcciones.Controls.Add(btnConciliarManual);
+            pnlAcciones.Controls.Add(btnCambiarConcepto);
             pnlAcciones.Controls.Add(btnDesconciliar);
             pnlAcciones.Controls.Add(btnFinalizar);
             pnlAcciones.Controls.Add(btnExportar);
@@ -486,7 +488,7 @@ namespace AgrupadorConceptos
             btnAutoConciliar.Enabled = false;
             btnAutoConciliar.Location = new Point(6, 6);
             btnAutoConciliar.Name = "btnAutoConciliar";
-            btnAutoConciliar.Size = new Size(155, 28);
+            btnAutoConciliar.Size = new Size(130, 28);
             btnAutoConciliar.TabIndex = 0;
             btnAutoConciliar.Text = "⚡ Auto-conciliar";
             btnAutoConciliar.Click += btnAutoConciliar_Click;
@@ -494,19 +496,31 @@ namespace AgrupadorConceptos
             // btnConciliarManual
             // 
             btnConciliarManual.Enabled = false;
-            btnConciliarManual.Location = new Point(166, 6);
+            btnConciliarManual.Location = new Point(141, 6);
             btnConciliarManual.Name = "btnConciliarManual";
-            btnConciliarManual.Size = new Size(155, 28);
+            btnConciliarManual.Size = new Size(130, 28);
             btnConciliarManual.TabIndex = 1;
             btnConciliarManual.Text = "Conciliar selección";
             btnConciliarManual.Click += btnConciliarManual_Click;
-            // 
+            //
+            // btnCambiarConcepto
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar el concepto final de los movimientos seleccionados y completar su cuenta.
+            // Se ubica en la barra de acciones y no sobre la grilla (maqueta 05-externa-escritorio): los botones pasan de 155 a 130 de ancho para que entre.
+            //
+            btnCambiarConcepto.Enabled = false;
+            btnCambiarConcepto.Location = new Point(276, 6);
+            btnCambiarConcepto.Name = "btnCambiarConcepto";
+            btnCambiarConcepto.Size = new Size(130, 28);
+            btnCambiarConcepto.TabIndex = 9;
+            btnCambiarConcepto.Text = "Cambiar concepto…";
+            btnCambiarConcepto.Click += btnCambiarConcepto_Click;
+            //
             // btnDesconciliar
-            // 
+            //
             btnDesconciliar.Enabled = false;
-            btnDesconciliar.Location = new Point(326, 6);
+            btnDesconciliar.Location = new Point(411, 6);
             btnDesconciliar.Name = "btnDesconciliar";
-            btnDesconciliar.Size = new Size(155, 28);
+            btnDesconciliar.Size = new Size(130, 28);
             btnDesconciliar.TabIndex = 2;
             btnDesconciliar.Text = "↩ Desconciliar";
             btnDesconciliar.Click += btnDesconciliar_Click;
@@ -514,9 +528,9 @@ namespace AgrupadorConceptos
             // btnFinalizar
             // 
             btnFinalizar.Enabled = false;
-            btnFinalizar.Location = new Point(486, 6);
+            btnFinalizar.Location = new Point(546, 6);
             btnFinalizar.Name = "btnFinalizar";
-            btnFinalizar.Size = new Size(155, 28);
+            btnFinalizar.Size = new Size(130, 28);
             btnFinalizar.TabIndex = 3;
             btnFinalizar.Text = "🏁 Finalizar";
             btnFinalizar.Click += btnFinalizar_Click;
@@ -524,9 +538,9 @@ namespace AgrupadorConceptos
             // btnExportar
             // 
             btnExportar.Enabled = false;
-            btnExportar.Location = new Point(646, 6);
+            btnExportar.Location = new Point(681, 6);
             btnExportar.Name = "btnExportar";
-            btnExportar.Size = new Size(155, 28);
+            btnExportar.Size = new Size(130, 28);
             btnExportar.TabIndex = 4;
             btnExportar.Text = "📤 Exportar Excel";
             btnExportar.Click += btnExportar_Click;
@@ -916,6 +930,7 @@ namespace AgrupadorConceptos
         private Panel           pnlAcciones;
         private Button          btnAutoConciliar;
         private Button          btnConciliarManual;
+        private Button          btnCambiarConcepto;
         private Button          btnDesconciliar;
         private Button          btnFinalizar;
         private Button          btnExportar;

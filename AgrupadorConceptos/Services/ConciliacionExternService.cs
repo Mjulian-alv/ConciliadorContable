@@ -129,6 +129,10 @@ namespace AgrupadorConceptos.Services
         public static void DesconciliarPar(int idPar)
             => ConciliacionExternStorage.DesconciliarPar(idPar);
 
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar el concepto final de movimientos pendientes y completar su cuenta
+        public static ResultadoCambioConcepto CambiarConceptoFinal(int idSesion, IReadOnlyCollection<int> idsMovimientos, int idConcepto)
+            => ConciliacionExternStorage.CambiarConceptoFinal(idSesion, idsMovimientos, idConcepto);
+
         // ── Auto-conciliación ────────────────────────────────────────────────────
 
         /// <summary>

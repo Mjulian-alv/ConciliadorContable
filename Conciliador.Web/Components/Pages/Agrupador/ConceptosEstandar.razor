@@ -14,9 +14,12 @@ else if(conceptos.Count==0)
 else
 {
     <section class="panel"><div class="table-wrap"><table>
-        <thead><tr><th>Concepto estándar</th><th>Cuenta contable</th><th class="numeric">Movimientos</th><th></th></tr></thead>
+        @* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Columna «Requiere validación»: un concepto marcado se homologa pero no completa la cuenta final (maqueta 01-conceptos-estandar-web) *@
+        <thead><tr><th>Concepto estándar</th><th>Cuenta contable</th><th>Requiere validación</th><th class="numeric">Movimientos</th><th></th></tr></thead>
         <tbody>@foreach(var c in conceptos){
-            <tr class="@(editando?.Id==c.Id?"sel":"")"><td>@c.Nombre</td><td>@if(c.IdCuentaContable.HasValue){@c.CuentaDisplay}else{<span class="badge warn">Sin cuenta</span>}</td><td class="numeric">@c.Movimientos.ToString("N0",ar)</td><td><button @onclick="()=>Abrir(c)">Asignar cuenta…</button></td></tr>}
+            <tr class="@(editando?.Id==c.Id?"sel":"")"><td>@c.Nombre</td><td>@if(c.IdCuentaContable.HasValue){@c.CuentaDisplay}else{<span class="badge warn">Sin cuenta</span>}</td>
+                <td><input type="checkbox" aria-label="Requiere validación: @c.Nombre" checked="@c.RequiereValidacion" disabled="@ocupado" @onchange="e=>CambiarMarca(c,(bool)e.Value!)" /></td>
+                <td class="numeric">@c.Movimientos.ToString("N0",ar)</td><td><button @onclick="()=>Abrir(c)" disabled="@ocupado">Asignar cuenta…</button></td></tr>}
         </tbody></table></div></section>
 }
 @if(editando!=null)
@@ -49,13 +52,29 @@ else
         catch(Exception){error="No se pudo leer el catálogo de cuentas.";}
     }
     void Cerrar()=>editando=null;
+    // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Marcar o desmarcar «requiere validación»
+    // No toca los movimientos ya importados. Si falla (por ejemplo, perdió el permiso) se recarga para que el check vuelva al valor guardado.
+    async Task CambiarMarca(ConceptoEstandarListado c,bool on)
+    {
+        aviso=error=null;ocupado=true;
+        try
+        {
+            string usuario=await Access.RequireUser("AgrCuentasContables");using var aud=AuditoriaContexto.Usar(usuario:usuario);
+            var id=c.Id;await Task.Run(()=>HomologacionStorage.ActualizarRequiereValidacion(id,on));
+            c.RequiereValidacion=on;
+            aviso=on?$"«{c.Nombre}» requiere validación: no se le completará la cuenta final.":$"«{c.Nombre}» ya no requiere validación.";
+        }
+        catch(Exception ex){error=$"No se pudo guardar la marca de «{c.Nombre}». "+ex.Message;await Cargar();}
+        finally{ocupado=false;}
+    }
     async Task Guardar()
     {
         if(editando==null)return;
         ocupado=true;
         try
         {
-            await Access.Require("AgrCuentasContables");
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - El historial de conceptos guarda quién cambió la cuenta
+            string usuario=await Access.RequireUser("AgrCuentasContables");using var aud=AuditoriaContexto.Usar(usuario:usuario);
             var concepto=editando;int? cuenta=idElegido==0?null:idElegido;
             await Task.Run(()=>HomologacionStorage.ActualizarCuentaConcepto(concepto.Id,cuenta));
             aviso=cuenta==null?$"Se quitó la cuenta de «{concepto.Nombre}».":$"Cuenta asignada a «{concepto.Nombre}».";

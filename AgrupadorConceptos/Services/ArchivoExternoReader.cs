@@ -24,7 +24,8 @@ namespace AgrupadorConceptos.Services
         public static List<ConciliacionItemExterno> Leer(string path)
         {
             string ext = Path.GetExtension(path).ToLowerInvariant();
-            if (ext == ".csv") return LeerCsv(File.ReadAllLines(path), path);
+            // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 8 - El CSV se decodifica detectando la codificación (UTF-8 o Windows-1252), no siempre como UTF-8
+            if (ext == ".csv") return LeerCsv(LineasCsv(File.ReadAllBytes(path)), path);
             using var stream = File.Open(path, FileMode.Open, FileAccess.Read);
             return LeerExcel(stream, path);
         }
@@ -34,12 +35,28 @@ namespace AgrupadorConceptos.Services
         {
             if (string.Equals(extension, ".csv", StringComparison.OrdinalIgnoreCase))
             {
-                using var lector = new StreamReader(contenido, leaveOpen: true);
-                var lineas = new List<string>();
-                for (string linea; (linea = lector.ReadLine()) != null;) lineas.Add(linea);
-                return LeerCsv(lineas.ToArray(), nombreArchivo);
+                // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 8 - Mismo criterio de codificación que el archivo en disco
+                using var copia = new MemoryStream(); contenido.CopyTo(copia);
+                return LeerCsv(LineasCsv(copia.ToArray()), nombreArchivo);
             }
             return LeerExcel(contenido, nombreArchivo);
+        }
+
+        // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 8 - Un CSV exportado por Excel o por el ERP suele venir en Windows-1252: leído como UTF-8 rompía eñes y acentos (p. ej. MONTAÑO salía con un carácter roto).
+        // Se prueba UTF-8 estricto (con o sin BOM) y, si los bytes no lo son, se decodifica como Windows-1252.
+        private static string[] LineasCsv(byte[] bytes)
+        {
+            string texto;
+            try { texto = new System.Text.UTF8Encoding(false, true).GetString(bytes); }
+            catch (System.Text.DecoderFallbackException)
+            {
+                System.Text.Encoding.RegisterProvider(System.Text.CodePagesEncodingProvider.Instance);
+                texto = System.Text.Encoding.GetEncoding(1252).GetString(bytes);
+            }
+            texto = texto.TrimStart((char)0xFEFF);
+            var lineas = texto.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None).ToList();
+            if (lineas.Count > 0 && lineas[^1].Length == 0) lineas.RemoveAt(lineas.Count - 1); // como ReadLine: el salto final no genera una línea vacía
+            return lineas.ToArray();
         }
 
         private static List<ConciliacionItemExterno> LeerExcel(Stream stream, string path)
@@ -55,6 +72,8 @@ namespace AgrupadorConceptos.Services
             int iF = BuscarColumna(table, "fecha");
             int iI = BuscarColumna(table, "importe");
             int iD = BuscarColumna(table, "concepto");
+            // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Columna opcional «Usuario» del ERP: se guarda y se exporta con el resultado
+            int iU = BuscarColumna(table, "usuario");
 
             if (iF < 0 || iI < 0 || iD < 0)
                 throw new InvalidOperationException("El archivo debe tener columnas Fecha, Importe y Concepto.");
@@ -72,7 +91,8 @@ namespace AgrupadorConceptos.Services
                     Importe = row[iI] is double or float or decimal or int or long
                         ? Math.Abs(Convert.ToDecimal(row[iI], CultureInfo.InvariantCulture))
                         : ParseImporte(row[iI]?.ToString()),
-                    Detalle = row[iD]?.ToString()?.Trim()
+                    Detalle = row[iD]?.ToString()?.Trim(),
+                    Usuario = iU < 0 || row[iU] == DBNull.Value ? null : row[iU]?.ToString()?.Trim()
                 });
             }
             if(incidencias.Count>0) throw new FechasImportacionException(incidencias);
@@ -90,6 +110,8 @@ namespace AgrupadorConceptos.Services
             int iF = BuscarColumnaArr(headers, "fecha");
             int iI = BuscarColumnaArr(headers, "importe");
             int iD = BuscarColumnaArr(headers, "concepto");
+            // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Columna opcional «Usuario» del ERP
+            int iU = BuscarColumnaArr(headers, "usuario");
 
             if (iF < 0 || iI < 0 || iD < 0)
                 throw new InvalidOperationException("El archivo CSV debe tener columnas Fecha, Importe y Concepto.");
@@ -104,7 +126,8 @@ namespace AgrupadorConceptos.Services
                 {
                     Fecha   = fecha,
                     Importe = ParseImporte(cols[iI]),
-                    Detalle = cols[iD].Trim()
+                    Detalle = cols[iD].Trim(),
+                    Usuario = iU < 0 || iU >= cols.Length ? null : cols[iU].Trim()
                 });
             }
             if(incidencias.Count>0) throw new FechasImportacionException(incidencias);

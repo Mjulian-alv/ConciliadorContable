@@ -58,6 +58,29 @@ IF COL_LENGTH(N'bancos.ConceptosEstandar', N'IdCuentaContable') IS NULL
     ALTER TABLE bancos.ConceptosEstandar ADD IdCuentaContable INT NULL
         CONSTRAINT FK_Concepto_CuentaContable REFERENCES bancos.CuentasContables(Id);
 
+-- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Marca «requiere validación» del concepto estándar
+-- Un concepto marcado se homologa como siempre pero no completa la CuentaFinal del movimiento: es de revisión posterior.
+-- Marcar o desmarcar no toca los movimientos ya importados.
+IF COL_LENGTH(N'bancos.ConceptosEstandar', N'RequiereValidacion') IS NULL
+    ALTER TABLE bancos.ConceptosEstandar ADD RequiereValidacion BIT NOT NULL
+        CONSTRAINT DF_ConceptosEstandar_RequiereValidacion DEFAULT 0;
+
+-- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Historial de cambios de ConceptosEstandar (marca y cuenta)
+-- Sin FK a propósito, igual que MovimientosArchivoHistorial: el rastro sobrevive a la baja del concepto.
+IF OBJECT_ID(N'bancos.ConceptosEstandarHistorial', N'U') IS NULL
+CREATE TABLE bancos.ConceptosEstandarHistorial (
+    Id            BIGINT IDENTITY(1,1) CONSTRAINT PK_ConceptosEstandarHistorial PRIMARY KEY,
+    IdConcepto    INT NOT NULL,
+    Campo         NVARCHAR(30) NOT NULL,
+    ValorAnterior NVARCHAR(400) NULL,
+    ValorNuevo    NVARCHAR(400) NULL,
+    Origen        NVARCHAR(40) NOT NULL,
+    Usuario       NVARCHAR(100) NOT NULL,
+    Fecha         DATETIME2(0) NOT NULL
+);
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_ConceptosEstandarHistorial_Concepto')
+    CREATE INDEX IX_ConceptosEstandarHistorial_Concepto ON bancos.ConceptosEstandarHistorial(IdConcepto, Fecha);
+
 IF OBJECT_ID(N'bancos.HomologacionConceptos', N'U') IS NULL
 CREATE TABLE bancos.HomologacionConceptos (
     Id                 INT IDENTITY(1,1) CONSTRAINT PK_HomologacionConceptos PRIMARY KEY,
@@ -131,6 +154,10 @@ CREATE TABLE bancos.ConciliacionItemsExternos (
     Detalle    NVARCHAR(1000) NULL,
     Conciliado BIT NOT NULL CONSTRAINT DF_ItemsExt_Conciliado DEFAULT 0
 );
+
+-- Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que trae el archivo externo (ERP), opcional
+IF COL_LENGTH(N'bancos.ConciliacionItemsExternos', N'Usuario') IS NULL
+    ALTER TABLE bancos.ConciliacionItemsExternos ADD Usuario NVARCHAR(100) NULL;
 
 IF OBJECT_ID(N'bancos.ConciliacionPares', N'U') IS NULL
 CREATE TABLE bancos.ConciliacionPares (
@@ -297,10 +324,11 @@ CREATE TABLE bancos.ClaveMaestra (
         // escritura, incluidas las que se agreguen después. Origen y usuario los informa DatabaseHelper.Open con SESSION_CONTEXT;
         // sin ellos queda 'Desconocido' y el login de SQL. EXCEPT compara con NULL como valor (NULL = NULL).
         public const string TriggerHistorial = @"
-CREATE TRIGGER bancos.TR_MovimientosArchivo_Historial ON bancos.MovimientosArchivo AFTER UPDATE AS
+CREATE OR ALTER TRIGGER bancos.TR_MovimientosArchivo_Historial ON bancos.MovimientosArchivo AFTER UPDATE AS
 BEGIN
     SET NOCOUNT ON;
-    IF NOT (UPDATE(ConceptoEstandar) OR UPDATE(ConceptoFinal) OR UPDATE(Conciliado) OR UPDATE(ConciliadoFecha)) RETURN;
+    -- Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - CuentaFinal también se audita: antes un cambio de cuenta no dejaba rastro
+    IF NOT (UPDATE(ConceptoEstandar) OR UPDATE(ConceptoFinal) OR UPDATE(CuentaFinal) OR UPDATE(Conciliado) OR UPDATE(ConciliadoFecha)) RETURN;
     DECLARE @Origen  NVARCHAR(40)  = ISNULL(CONVERT(NVARCHAR(40),  SESSION_CONTEXT(N'origen')),  N'Desconocido');
     DECLARE @Usuario NVARCHAR(100) = ISNULL(CONVERT(NVARCHAR(100), SESSION_CONTEXT(N'usuario')), SUSER_SNAME());
     DECLARE @Ahora   DATETIME2(0)  = SYSDATETIME();
@@ -311,8 +339,32 @@ BEGIN
     CROSS APPLY (VALUES
         (N'ConceptoEstandar', CONVERT(NVARCHAR(400), d.ConceptoEstandar), CONVERT(NVARCHAR(400), i.ConceptoEstandar)),
         (N'ConceptoFinal',    CONVERT(NVARCHAR(400), d.ConceptoFinal),    CONVERT(NVARCHAR(400), i.ConceptoFinal)),
+        (N'CuentaFinal',      CONVERT(NVARCHAR(400), d.CuentaFinal),      CONVERT(NVARCHAR(400), i.CuentaFinal)),
         (N'Conciliado',       CONVERT(NVARCHAR(400), d.Conciliado),       CONVERT(NVARCHAR(400), i.Conciliado)),
         (N'ConciliadoFecha',  CONVERT(NVARCHAR(400), d.ConciliadoFecha, 23), CONVERT(NVARCHAR(400), i.ConciliadoFecha, 23))
+    ) c (Campo, Anterior, Nuevo)
+    WHERE EXISTS (SELECT c.Anterior EXCEPT SELECT c.Nuevo);
+END";
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Trigger del historial de conceptos estándar: marca y cuenta
+        // Misma mecánica que TriggerHistorial (origen y usuario por SESSION_CONTEXT, EXCEPT para comparar con NULL). La cuenta se
+        // guarda como código, no como Id, para que el historial se lea sin cruzar con CuentasContables.
+        public const string TriggerHistorialConceptos = @"
+CREATE OR ALTER TRIGGER bancos.TR_ConceptosEstandar_Historial ON bancos.ConceptosEstandar AFTER UPDATE AS
+BEGIN
+    SET NOCOUNT ON;
+    IF NOT (UPDATE(RequiereValidacion) OR UPDATE(IdCuentaContable)) RETURN;
+    DECLARE @Origen  NVARCHAR(40)  = ISNULL(CONVERT(NVARCHAR(40),  SESSION_CONTEXT(N'origen')),  N'Desconocido');
+    DECLARE @Usuario NVARCHAR(100) = ISNULL(CONVERT(NVARCHAR(100), SESSION_CONTEXT(N'usuario')), SUSER_SNAME());
+    DECLARE @Ahora   DATETIME2(0)  = SYSDATETIME();
+    INSERT INTO bancos.ConceptosEstandarHistorial (IdConcepto, Campo, ValorAnterior, ValorNuevo, Origen, Usuario, Fecha)
+    SELECT i.Id, c.Campo, c.Anterior, c.Nuevo, @Origen, @Usuario, @Ahora
+    FROM inserted i
+    JOIN deleted d ON d.Id = i.Id
+    CROSS APPLY (VALUES
+        (N'RequiereValidacion', CONVERT(NVARCHAR(400), d.RequiereValidacion), CONVERT(NVARCHAR(400), i.RequiereValidacion)),
+        (N'CuentaContable',     (SELECT CONVERT(NVARCHAR(400), x.Cuenta) FROM bancos.CuentasContables x WHERE x.Id = d.IdCuentaContable),
+                                (SELECT CONVERT(NVARCHAR(400), x.Cuenta) FROM bancos.CuentasContables x WHERE x.Id = i.IdCuentaContable))
     ) c (Campo, Anterior, Nuevo)
     WHERE EXISTS (SELECT c.Anterior EXCEPT SELECT c.Nuevo);
 END";

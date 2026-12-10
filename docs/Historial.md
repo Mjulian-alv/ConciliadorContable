@@ -1970,3 +1970,38 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 
 **No probado:** la 1.1.1 contra la base productiva `alvesu` (sólo LocalDB descartable), contra AppHub real, el escritorio abierto
 (compila y publica; no se corrió la ventana) y la instalación de los `.rar` en un equipo limpio. **Pusheado el 08/12/2026**: `main` en `4f49f19` y el tag `v1.1.1`, con revisión de secretos antes del push (el repo es público). Rama `feature/00265` borrada; `origin` tiene los tags `v1.0.0`, `v1.1.0` y `v1.1.1`.
+
+## TAREA 00268 — 09/12/2026
+
+**Pedido (textual):** «el usuario quiere que podamos marcar algunas homologaciones estandard como que requieren validacion para que no le ponga la cuenta final sino confunde y son de revision posterior. para esto vamos a hacer lo siguiente 1. Agregar una marca de requiere validacion en la tabla de conceptosestandar 2. controlar al importar o seleccionar un concepto para homologar no ponga la cuenta automaticamente 3. en conciliacion con archivo externo deberia poder elegir un item del extracto y cambiarle el conceptofinal y ahi si le debe poner la cuenta. todo esto debe tener el rastro de la historia.»
+
+**Ejecutado (rama `feature/00268`, sin mergear ni pushear):**
+- Línea 1: columna `bancos.ConceptosEstandar.RequiereValidacion`, tabla `ConceptosEstandarHistorial` y su trigger; columna de marca en Conceptos Estándar (web y escritorio, ésta con permiso `AgrCuentasContables`).
+- Línea 2: `ObtenerCuentasPorConcepto` devuelve vacío para los marcados y las escrituras de `MovimientoStorage` comprueban la marca al escribir; insignia «Validar» y filtro en el Procesador web.
+- Línea 3: `CambiarConceptoFinal` en la conciliación externa (web y escritorio), con rechazo de apareados, conciliados, sesión finalizada y archivo blindado; `CuentaFinal` pasa a auditarse en el historial de movimientos.
+- Script `docs/sql/Actualizacion_1.2.0.sql` escrito; **la versión 1.2.0 no está subida** (`Directory.Build.props` sigue en 1.1.1): sube al publicar.
+- Diseño: `docs/Diseño/00268-conceptos-requieren-validacion/` y spec en `docs/superpowers/specs/`.
+- Revisión de Codex: `docs/Revisiones/00268-review-1.md` (8 hallazgos, 7 corregidos y 1 justificado). Sin ronda 2.
+- Pruebas: `AgrupadorWeb.Tests` 136/136. `Homologador.Tests` falla en `ProbarVentana` igual que en `main`.
+
+**No probado:** las pantallas de escritorio y web en ejecución, y la migración contra la base productiva.
+
+## TAREA 00269 — 09/12/2026
+
+**Pedido:** «publicala asi la pruebo» (publicar la 00268).
+
+**Ejecutado:** versión **1.2.0** (MENOR: la 00268 cambia el esquema) en `Directory.Build.props`; fila en `docs/Versiones.md`. Paquetes en `output/` (fuera de git): `ConciliadorContable-1.2.0-web.rar` (29 MB) y `ConciliadorContable-1.2.0-escritorio.rar` (69 MB), con `LEEME-1.2.0.txt` y `Actualizacion_1.2.0.sql` adentro. Ensamblados publicados: 1.2.0. Sin `secrets.config` en las carpetas ni en los `.rar`. Tag local `v1.2.0` sobre la rama `feature/00268` (**sin mergear a `main` ni pushear**).
+
+### TAREA 00268 — líneas agregadas el 10/12/2026 (misma rama `feature/00268`)
+
+**Pedido (textual):** «estoy comparando las ventanas de conciliacion externa y veo que no son lo practico en el web como en el winforms. ya que el sistema en winforms te lo separa por tabs y cuando seleccionas te sugiere por importe y lo resalta cosa que en el disponible de la izquierda no veo que quede resaltado lo seleccionado. podes revisarlo bien» y, tras el análisis, «1 al 5, hacelo todo. adicionalmente en el archivo esta viniendo el usuario. podes chequear que cuando se exporte el resultado se exporte tambien el usuario». Se agregan como líneas de la 00268, por indicación del usuario.
+
+**Líneas:** 4 la lista de externos de la web muestra sólo pendientes (tilde para ver los conciliados) · 5 el externo elegido se ve fuerte y se elige con el teclado · 6 con un externo elegido, los candidatos por importe suben al principio, con colores más marcados y su cantidad · 7 pestañas principales «Pendientes / Conciliados» como el escritorio · 8 el lector de CSV detecta la codificación (UTF-8 o Windows-1252; antes rompía eñes y acentos) · 9 la columna opcional «Usuario» del archivo externo se guarda (`bancos.ConciliacionItemsExternos.Usuario`), se ve en las grillas y sale en las dos hojas del Excel (en «Conciliados» después del Detalle: las columnas de la derecha se corren una).
+
+**Notas:** las sesiones ya creadas quedan con Usuario vacío (hay que volver a crearlas con el archivo para tenerlo). El esquema cambió después de armar los paquetes 1.2.0: hay que publicar una versión nueva (1.2.1/1.3.0) para llevarlo. Pruebas: `AgrupadorWeb.Tests` 139/139; `FechasBancarias.Tests` OK; `Homologador.Tests` sigue fallando en `ProbarVentana` como en `main`. No se vio la web en ejecución.
+
+## TAREA 00270 — 10/12/2026
+
+**Pedido:** «Sí, publicá» (publicar las líneas 4 a 9 de la 00268).
+
+**Ejecutado:** versión **1.3.0** (MENOR: columna nueva `ConciliacionItemsExternos.Usuario`) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.3.0.sql` (requiere la 1.2.0; el script 1.2.0 quedó como se publicó). Paquetes en `output/` (fuera de git): `ConciliadorContable-1.3.0-web.rar` (29 MB) y `ConciliadorContable-1.3.0-escritorio.rar` (69 MB), con `LEEME-1.3.0.txt` y el script. Ensamblados publicados: 1.3.0. Sin `secrets.config` en las carpetas ni en los `.rar`. Tag local `v1.3.0` sobre `feature/00268` (**sin mergear a `main` ni pushear**). No se probó lo publicado contra una base real.

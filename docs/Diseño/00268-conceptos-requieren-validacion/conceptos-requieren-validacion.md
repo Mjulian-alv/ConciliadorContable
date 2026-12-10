@@ -40,9 +40,9 @@ Transversal: todo deja rastro en el historial.
 | Objeto | Cambio |
 |---|---|
 | `bancos.ConceptosEstandar` | `RequiereValidacion BIT NOT NULL DEFAULT 0` |
-| `bancos.ConceptosEstandarHistorial` | Nueva: `Id`, `IdConcepto`, `Campo` (`RequiereValidacion` / `IdCuentaContable`), `ValorAnterior`, `ValorNuevo`, `Origen`, `Usuario`, `Fecha` |
+| `bancos.ConceptosEstandarHistorial` | Nueva: `Id`, `IdConcepto`, `Campo` (`RequiereValidacion` / `CuentaContable`, esta última con el código de cuenta), `ValorAnterior`, `ValorNuevo`, `Origen`, `Usuario`, `Fecha` |
 | `TR_ConceptosEstandar_Historial` | Nuevo trigger `AFTER UPDATE`: una fila por campo auditado que cambió |
-| `TR_MovimientosArchivo_Historial` | Audita también `CuentaFinal`; se crea con `CREATE OR ALTER` en cada arranque |
+| `TR_MovimientosArchivo_Historial` | Audita también `CuentaFinal`; se reemplaza con `CREATE OR ALTER` al abrir el módulo sólo si el instalado no nombra `CuentaFinal` |
 | `AuditoriaContexto` | Origen nuevo `Concepto estándar` |
 | Versión | 1.2.0, con `docs/sql/Actualizacion_1.2.0.sql` idempotente |
 
@@ -58,7 +58,7 @@ Transversal: todo deja rastro en el historial.
 
 ## Orden de implementación
 
-1. Esquema: columna, tabla e historial de conceptos, triggers, `Actualizacion_1.2.0.sql`, `CREATE OR ALTER` al iniciar. (Líneas 1 y 3)
+1. Esquema: columna, tabla e historial de conceptos, triggers, `Actualizacion_1.2.0.sql`, reemplazo del trigger viejo al iniciar. (Líneas 1 y 3)
 2. Modelo y `HomologacionStorage`: `RequiereValidacion`, `ActualizarRequiereValidacion`, filtro en `ObtenerCuentasPorConcepto`. (Líneas 1 y 2)
 3. Pantalla de conceptos estándar, web y escritorio. (Línea 1)
 4. Insignia «Validar» en el Procesador y en las listas de la externa. (Línea 2)
@@ -187,3 +187,15 @@ Datos de ejemplo realistas; cada archivo incluye su estado vacío y de error don
 | `05-externa-escritorio-error.png` | ídem | Rechazo por apareado o conciliado |
 | `06-historial-movimiento.png` | Web · Historial del movimiento | Filas de `CuentaFinal` y `ConceptoFinal` con origen «Conciliación externa» y usuario |
 | `06-historial-movimiento-vacio.png` | ídem | Movimiento sin cambios registrados |
+
+## Ajustes durante la implementación
+
+Decisiones que ni el spec ni las maquetas cubrían, o que se corrigieron al construir. Rigen sobre lo anterior.
+
+1. **Archivo blindado: se rechaza** (decisión del usuario). Cambiar el concepto en la externa exige archivo activo **y no blindado**, igual que toda edición manual de concepto o cuenta.
+2. **Trigger de movimientos:** no se hace `CREATE OR ALTER` en cada arranque (el usuario SQL de la aplicación puede no tener `ALTER` y el módulo dejaría de abrir). Se reemplaza sólo si falta o si su definición no nombra `CuentaFinal`. El de conceptos se crea si falta.
+3. **Historial de conceptos:** el campo de la cuenta se llama `CuentaContable` y guarda el **código** de cuenta, no el `Id`.
+4. **Escritorio, conciliación externa:** el botón «Cambiar concepto…» está en la barra de acciones y no sobre la grilla (maqueta `05-externa-escritorio`); los botones pasan de 155 a 130 de ancho para que entre. La insignia «Validar» es el texto « · Validar» junto al concepto estándar.
+5. **Procesador:** la insignia y el filtro «Todos / Validar (N)» están sólo en la **web** (única maqueta, `03-procesador-validar`); el Procesador de escritorio no cambia.
+6. **Origen «Manual» para la cuenta final:** `MovimientoStorage.ActualizarCuentaFinal` fija el origen `Manual`; sin eso, la edición manual de la cuenta, que ahora se audita, habría quedado como «Desconocido».
+7. **Versión:** el script `Actualizacion_1.2.0.sql` está escrito, pero `Directory.Build.props` sigue en 1.1.1: el número sube al publicar.

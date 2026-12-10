@@ -77,6 +77,8 @@ namespace ConciliadorContable.Forms
         private void BtnAgrupadorHomologaciones_Click(object sender, EventArgs e)
         {
             AgrupadorConceptos.Data.DatabaseHelper.InitializeDatabase();
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 1 - Revisión 1 (hallazgo 1): el módulo pregunta al shell si el usuario puede cambiar la marca de validación
+            AgrupadorConceptos.GestionConceptosEstandarForm.PuedeCambiarMarcaValidacion = () => AuthService.UsuarioActual?.TienePermiso("AgrCuentasContables") == true;
             AbrirVentana(new AgrupadorConceptos.GestionHomologacionesForm());
         }
 

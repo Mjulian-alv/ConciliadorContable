@@ -19,6 +19,7 @@ namespace AgrupadorConceptos.Data
             return cn.Query<ConciliacionPar>(@"
                 SELECT p.*, 
                        e.Fecha  AS FechaExterno,  e.Importe AS ImporteExterno, e.Detalle AS DetalleExterno,
+                       e.Usuario AS UsuarioExterno, -- Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario del archivo externo
                        m.Fecha  AS FechaExtracto, 
                        CASE WHEN m.Debitos <> 0 THEN m.Debitos ELSE m.Creditos END AS ImporteExtracto,
                        m.ConceptoFinal AS ConceptoFinalExtracto
@@ -50,10 +51,10 @@ namespace AgrupadorConceptos.Data
             // Fecha: 13/10/2026 - TAREA: 00083 - Linea: 1 - Operar sobre días tipados evita reinterpretaciones culturales.
             foreach (var item in itemsExternos)
             {
-                var p=new DynamicParameters(new {IdSesion=id,item.Importe,item.Detalle});
+                var p=new DynamicParameters(new {IdSesion=id,item.Importe,item.Detalle,item.Usuario}); // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - El usuario del archivo externo se guarda
                 p.Add("Fecha",item.Fecha.Date,System.Data.DbType.Date);
-                cn.Execute(@"INSERT INTO bancos.ConciliacionItemsExternos (IdSesion, Fecha, Importe, Detalle, Conciliado)
-                    VALUES (@IdSesion, @Fecha, @Importe, @Detalle, 0)",p,tx);
+                cn.Execute(@"INSERT INTO bancos.ConciliacionItemsExternos (IdSesion, Fecha, Importe, Detalle, Usuario, Conciliado)
+                    VALUES (@IdSesion, @Fecha, @Importe, @Detalle, @Usuario, 0)",p,tx);
             }
             tx.Commit();
             return cn.QuerySingle<ConciliacionSesion>("SELECT * FROM bancos.ConciliacionSesiones WHERE Id = @Id", new { Id = id });
@@ -140,6 +141,67 @@ namespace AgrupadorConceptos.Data
                 new { Id = idItemExterno, Sesion = idSesion }, tx);
             if (marcados != 1) throw new InvalidOperationException("El registro externo cambió. Actualizá la pantalla.");
             tx.Commit();
+        }
+
+        // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar el concepto final de movimientos pendientes y completar su cuenta
+        /// <summary>
+        /// Cambia el <c>ConceptoFinal</c> de movimientos del extracto de la sesión y les pone la cuenta del concepto elegido. Es la
+        /// salida de los conceptos «que requieren validación»: la importación los deja sin cuenta y acá, al elegir el concepto
+        /// definitivo, se completa. <c>ConceptoEstandar</c> no se toca: sigue siendo lo que resolvió la homologación.
+        /// <para>
+        /// La cuenta del concepto nuevo <b>reemplaza</b> a la anterior (cambiar el concepto es una decisión explícita y la cuenta vieja
+        /// correspondía al concepto viejo). Si el concepto nuevo no tiene cuenta o también requiere validación, la cuenta queda
+        /// vacía. Todo en una transacción y bajo el bloqueo de conciliación: nada queda a medias.
+        /// </para>
+        /// </summary>
+        public static ResultadoCambioConcepto CambiarConceptoFinal(int idSesion, IReadOnlyCollection<int> idsMovimientos, int idConcepto)
+        {
+            if (idsMovimientos == null || idsMovimientos.Count == 0 ||
+                idsMovimientos.Any(id => id <= 0) || idsMovimientos.Distinct().Count() != idsMovimientos.Count)
+                throw new ArgumentException("Seleccioná movimientos válidos y sin repetir.", nameof(idsMovimientos));
+            // El historial de movimientos registra que el cambio vino de una sesión externa (el usuario lo informa el host).
+            using var origen = AuditoriaContexto.Usar(AuditoriaContexto.ConciliacionExterna);
+            using var cn = DatabaseHelper.Open();
+            using var tx = cn.BeginTransaction();
+            ConciliacionMutationStorage.Bloquear(cn, tx);
+            var sesion = cn.QuerySingleOrDefault<ConciliacionSesion>(
+                "SELECT * FROM bancos.ConciliacionSesiones WHERE Id = @Id", new { Id = idSesion }, tx);
+            if (sesion == null || sesion.Estado != "EnProceso")
+                throw new InvalidOperationException("La sesión ya no está en proceso. Actualizá la pantalla.");
+            var concepto = cn.QuerySingleOrDefault<(string Nombre, bool RequiereValidacion, string Cuenta)>(
+                @"SELECT c.Nombre, c.RequiereValidacion, cc.Cuenta
+                  FROM bancos.ConceptosEstandar c
+                  LEFT JOIN bancos.CuentasContables cc ON cc.Id = c.IdCuentaContable
+                  WHERE c.Id = @Id", new { Id = idConcepto }, tx);
+            if (concepto.Nombre == null) throw new InvalidOperationException("El concepto ya no existe. Actualizá la pantalla.");
+            var archivos = LeerArchivos(sesion);
+            var movimientos = cn.Query<MovimientoProcesado>(
+                "SELECT * FROM bancos.MovimientosArchivo WHERE Id IN @Ids", new { Ids = idsMovimientos }, tx).ToList();
+            if (movimientos.Count != idsMovimientos.Count || movimientos.Any(m => !archivos.Contains(m.IdArchivo)))
+                throw new InvalidOperationException("Hay movimientos que ya no pertenecen a los archivos de la sesión.");
+            var idsArchivos = movimientos.Select(m => m.IdArchivo).Distinct().ToList();
+            BlindajeStorage.ExigirActivos(cn, tx, idsArchivos);
+            // Con el archivo blindado la homologación está cerrada: igual que toda edición manual de concepto o cuenta.
+            BlindajeStorage.ExigirNoBlindadoPorMovimientos(cn, tx, idsMovimientos);
+            // Apareado (en cualquier sesión) o conciliado: no se toca, con el mismo mensaje que las demás ediciones.
+            ParesMovimientoStorage.ExigirSinPar(cn, tx, idsMovimientos);
+            ParesMovimientoStorage.ExigirNoConciliado(cn, tx, idsMovimientos);
+            string cuenta = concepto.RequiereValidacion ? "" : concepto.Cuenta ?? "";
+            // Con cuenta vacía y la actual ya vacía (NULL o ""), se deja como está: NULL → "" sería una fila de historial sin cambio real.
+            int cambiados = cn.Execute(@"UPDATE bancos.MovimientosArchivo SET
+                    ConceptoFinal = @Concepto,
+                    CuentaFinal   = CASE WHEN @Cuenta = N'' AND LTRIM(RTRIM(ISNULL(CuentaFinal, N''))) = N'' THEN CuentaFinal ELSE @Cuenta END
+                WHERE Id IN @Ids", new { Concepto = concepto.Nombre, Cuenta = cuenta, Ids = idsMovimientos }, tx);
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Revisión 1 (hallazgo 5): los conceptos de la sesión se leen antes de confirmar, para que un JSON inválido no deje el cambio hecho con un mensaje de error
+            var conceptosSesion = string.IsNullOrWhiteSpace(sesion.ConceptosJson)
+                ? new List<string>() : JsonSerializer.Deserialize<List<string>>(sesion.ConceptosJson) ?? new List<string>();
+            tx.Commit();
+            return new ResultadoCambioConcepto
+            {
+                Cambiados = cambiados, Concepto = concepto.Nombre, Cuenta = cuenta,
+                RequiereValidacion = concepto.RequiereValidacion,
+                FueraDeLosConceptosDeLaSesion = !conceptosSesion.Contains(concepto.Nombre, StringComparer.OrdinalIgnoreCase)
+            };
         }
 
         public static void DesconciliarPar(int idPar)

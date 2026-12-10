@@ -59,42 +59,105 @@ else
         <div class="actions" style="margin:14px 0">
             <button @onclick="AutoConciliar" disabled="@(!editable||ocupado)">Auto-conciliar</button><button class="primary" @onclick="ConciliarSeleccion" disabled="@(!PuedeConciliar||ocupado)">Conciliar selección</button>
             <button @onclick="Desconciliar" disabled="@(!editable||ocupado)">Desconciliar</button><button @onclick="PedirFinalizar" disabled="@(!editable||ocupado)">Finalizar</button><button @onclick="Exportar" disabled="@ocupado">Exportar Excel</button></div>
+        @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 7 - Pestañas principales «Pendientes / Conciliados» como en el escritorio: los conciliados ocupan todo el ancho y ya no son una tercera pestaña del panel derecho *@
+        <div class="tabs"><button class="@(vista==Vista.Pendientes?"active":"")" @onclick="()=>CambiarVista(Vista.Pendientes)">Pendientes (@pendientesExternos.ToString("N0",ar))</button><button class="@(vista==Vista.Conciliados?"active":"")" @onclick="()=>CambiarVista(Vista.Conciliados)">Conciliados (@pares.Count.ToString("N0",ar))</button></div>
+        @if(vista==Vista.Conciliados)
+        {
+            <section class="panel conc">
+                @if(pares.Count==0){<div class="empty"><h2>Todavía no hay pares conciliados</h2><p class="muted">Usá Auto-conciliar o elegí un registro externo y sus movimientos y presioná Conciliar selección.</p></div>}
+                else{<div class="table-wrap tall" style="max-height:560px"><table><thead><tr><th>Fecha externo</th><th class="numeric">Importe externo</th><th>Detalle</th><th>Usuario</th><th>Fecha extracto</th><th class="numeric">Importe extracto</th><th>Concepto final</th><th>Tipo</th></tr></thead>
+                    <tbody><Virtualize Items="filasPares" Context="f" ItemSize="48"><tr class="@(selPar==f.Par.Id?"sel":"")" @onclick="()=>selPar=f.Par.Id"><td>@(f.Primera?f.Par.FechaExterno.ToString("dd/MM/yyyy"):"")</td><td class="numeric">@(f.Primera?FormatoImporte.Absoluto(f.Par.ImporteExterno):"")</td><td>@(f.Primera?f.Par.DetalleExterno:"")</td>
+                        @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 9 - Usuario que trae el archivo externo, una vez por grupo como el detalle *@
+                        <td>@(f.Primera?f.Par.UsuarioExterno:"")</td>
+                        <td>@f.Par.FechaExtracto.ToString("dd/MM/yyyy")</td><td class="numeric">@FormatoImporte.Absoluto(f.Par.ImporteExtracto)</td><td>@f.Par.ConceptoFinalExtracto</td><td>@f.Par.TipoMatch</td></tr></Virtualize></tbody></table></div>
+                    <p class="note">Desconciliar deshace el grupo completo del registro externo elegido.</p>}
+            </section>
+        }
+        else
+        {
         <div class="grid2 conc" style="align-items:start">
-            <section class="panel"><h3>Archivo externo — pendientes (@pendientesExternos.ToString("N0",ar))</h3>
-                <div class="table-wrap tall" style="max-height:460px"><table><thead><tr><th>Fecha</th><th>Detalle</th><th class="numeric">Importe</th><th>Estado</th></tr></thead>
-                    <tbody><Virtualize Items="externos" Context="x" ItemSize="48"><tr class="@(selExterno==x.Id?"sel":"")" @onclick="()=>ElegirExternoItem(x)"><td>@x.Fecha.ToString("dd/MM/yyyy")</td><td>@x.Detalle</td><td class="numeric">@FormatoImporte.Absoluto(x.Importe)</td>
-                        <td>@if(x.Conciliado){<span class="badge ok">Conciliado</span>}else{<span class="badge warn">Pendiente</span>}</td></tr></Virtualize></tbody></table></div></section>
+            @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 4 - La lista de la izquierda muestra sólo los pendientes (como el escritorio): el pendiente ya no queda enterrado al final entre los conciliados. Se pueden volver a ver con el tilde. *@
+            <section class="panel"><div class="actions" style="justify-content:space-between;margin:0 0 8px"><h3 style="margin:0">Archivo externo — pendientes (@pendientesExternos.ToString("N0",ar))</h3>
+                    <label class="check"><input type="checkbox" @bind="verExternosConciliados" @bind:after="ActualizarVistaExternos" /> Ver también los conciliados</label></div>
+                @if(externosVista.Count==0){<div class="empty"><h2>No quedan registros externos pendientes</h2><p class="muted">Todos los registros del archivo externo están conciliados.</p></div>}
+                else{<div class="table-wrap tall" style="max-height:460px"><table><thead><tr><th>Fecha</th><th>Detalle</th><th>Usuario</th><th class="numeric">Importe</th><th>Estado</th></tr></thead>
+                    @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 5 - El registro elegido se pinta fuerte (clase activa) y se puede elegir con el teclado (Tab, Enter o Espacio) *@
+                    <tbody><Virtualize Items="externosVista" Context="x" ItemSize="48"><tr class="@(selExterno==x.Id?"activa":"")" tabindex="0" aria-selected="@(selExterno==x.Id)" @onclick="()=>ElegirExternoItem(x)" @onkeydown="e=>TeclaExterno(e,x)"><td>@x.Fecha.ToString("dd/MM/yyyy")</td><td>@x.Detalle</td><td>@x.Usuario</td><td class="numeric">@FormatoImporte.Absoluto(x.Importe)</td>
+                        <td>@if(x.Conciliado){<span class="badge ok">Conciliado</span>}else{<span class="badge warn">Pendiente</span>}</td></tr></Virtualize></tbody></table></div>}</section>
             <section class="panel">
-                <div class="tabs"><button class="@(pestana==Pestana.Concepto?"active":"")" @onclick="()=>CambiarPestana(Pestana.Concepto)">Con concepto seleccionado (@conConcepto.Count.ToString("N0",ar))</button><button class="@(pestana==Pestana.Resto?"active":"")" @onclick="()=>CambiarPestana(Pestana.Resto)">Resto del extracto (@resto.Count.ToString("N0",ar))</button>
-                    <button class="@(pestana==Pestana.Conciliados?"active":"")" @onclick="()=>CambiarPestana(Pestana.Conciliados)">Conciliados (@pares.Count.ToString("N0",ar))</button></div>
-                @if(pestana==Pestana.Conciliados)
-                {
-                    @if(pares.Count==0){<div class="empty"><h2>Todavía no hay pares conciliados</h2><p class="muted">Usá Auto-conciliar o elegí un registro externo y sus movimientos y presioná Conciliar selección.</p></div>}
-                    else{<div class="table-wrap tall" style="max-height:460px;margin-top:14px"><table><thead><tr><th>Fecha externo</th><th class="numeric">Importe externo</th><th>Detalle</th><th>Fecha extracto</th><th class="numeric">Importe extracto</th><th>Concepto final</th><th>Tipo</th></tr></thead>
-                        <tbody><Virtualize Items="filasPares" Context="f" ItemSize="48"><tr class="@(selPar==f.Par.Id?"sel":"")" @onclick="()=>selPar=f.Par.Id"><td>@(f.Primera?f.Par.FechaExterno.ToString("dd/MM/yyyy"):"")</td><td class="numeric">@(f.Primera?FormatoImporte.Absoluto(f.Par.ImporteExterno):"")</td><td>@(f.Primera?f.Par.DetalleExterno:"")</td>
-                            <td>@f.Par.FechaExtracto.ToString("dd/MM/yyyy")</td><td class="numeric">@FormatoImporte.Absoluto(f.Par.ImporteExtracto)</td><td>@f.Par.ConceptoFinalExtracto</td><td>@f.Par.TipoMatch</td></tr></Virtualize></tbody></table></div>
-                        <p class="note">Desconciliar deshace el grupo completo del registro externo elegido.</p>}
+                <div class="tabs"><button class="@(pestana==Pestana.Concepto?"active":"")" @onclick="()=>CambiarPestana(Pestana.Concepto)">Con concepto seleccionado (@conConcepto.Count.ToString("N0",ar))</button><button class="@(pestana==Pestana.Resto?"active":"")" @onclick="()=>CambiarPestana(Pestana.Resto)">Resto del extracto (@resto.Count.ToString("N0",ar))</button></div>
+                @{
+                    var lista=Ordenada(pestana==Pestana.Concepto?conConcepto:resto);
                 }
-                else
+                @* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar el concepto final de los movimientos marcados y completar su cuenta (maqueta 04-externa-cambiar-concepto) *@
+                <div class="actions" style="margin:14px 0 0;justify-content:space-between"><span class="muted">@selMovimientos.Count.ToString("N0",ar) seleccionados</span>
+                    <button class="primary" @onclick="AbrirCambioConcepto" disabled="@(!editable||ocupado||selMovimientos.Count==0)" title="Elegí un concepto estándar para los movimientos marcados; se completa su cuenta final">Cambiar concepto…</button></div>
+                @* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 6 - Con un registro externo elegido, los candidatos (misma fecha e importe, o sólo el importe) se muestran primero y con su cantidad, para no buscarlos entre miles de filas *@
+                @if(externoElegido!=null)
                 {
-                    var lista=pestana==Pestana.Concepto?conConcepto:resto;
-                    @if(lista.Count==0){<div class="empty"><h2>No hay movimientos pendientes</h2><p class="muted">@(pestana==Pestana.Concepto?"Ningún movimiento de los conceptos elegidos queda sin conciliar.":"Todo el extracto de la sesión está conciliado.")</p></div>}
-                    else{<div class="table-wrap tall" style="max-height:460px;margin-top:14px"><table><thead><tr><th style="width:36px"></th><th>Perfil</th><th>Fecha</th><th>Concepto original</th><th>Concepto estándar</th><th class="numeric">Débitos</th><th class="numeric">Créditos</th><th>Concepto final</th><th>Cuenta final</th></tr></thead>
-                        <tbody><Virtualize Items="lista" Context="m" ItemSize="48"><tr class="@ClaseMovimiento(m)"><td><input type="checkbox" aria-label="Elegir movimiento" checked="@selMovimientos.Contains(m.Id)" @onchange="e=>MarcarMovimiento(m.Id,(bool)e.Value!)" /></td><td>@m.NombreBanco</td><td>@m.Fecha.ToString("dd/MM/yyyy")</td><td>@m.ConceptoOriginal</td>
-                            <td>@if(m.ConceptoEstandar==ConceptosBancarios.PendienteHomologar){<span class="badge warn">Pendiente de homologar</span>}else{@m.ConceptoEstandar}</td>
-                            <td class="numeric @(FormatoImporte.EsCero(m.Debitos)?"cero":"")">@FormatoImporte.Absoluto(m.Debitos)</td><td class="numeric @(FormatoImporte.EsCero(m.Creditos)?"cero":"")">@FormatoImporte.Absoluto(m.Creditos)</td><td>@m.ConceptoFinal</td><td>@m.CuentaFinal</td></tr></Virtualize></tbody></table></div>}
+                    <div class="sugeridos" role="status"><strong>@(cacheFull+cacheImp==0?"Sin candidatos en esta pestaña":$"{(cacheFull+cacheImp).ToString("N0",ar)} candidato(s) por importe")</strong>
+                        @if(cacheFull+cacheImp>0){<span><span class="leyenda full"></span>@cacheFull.ToString("N0",ar) con la misma fecha</span><span><span class="leyenda imp"></span>@cacheImp.ToString("N0",ar) sólo por importe</span><span class="muted">· van arriba de la lista</span>}</div>
                 }
+                else if(lista.Count>0){<div class="sugeridos muted">Elegí un registro externo de la izquierda: los movimientos con su importe se marcan y suben al principio.</div>}
+                @if(lista.Count==0){<div class="empty"><h2>No hay movimientos pendientes</h2><p class="muted">@(pestana==Pestana.Concepto?"Ningún movimiento de los conceptos elegidos queda sin conciliar.":"Todo el extracto de la sesión está conciliado.")</p></div>}
+                else{<div class="table-wrap tall" style="max-height:460px;margin-top:14px"><table><thead><tr><th style="width:36px"></th><th>Perfil</th><th>Fecha</th><th>Concepto original</th><th>Concepto estándar</th><th class="numeric">Débitos</th><th class="numeric">Créditos</th><th>Concepto final</th><th>Cuenta final</th></tr></thead>
+                    <tbody><Virtualize Items="lista" Context="m" ItemSize="48"><tr class="@ClaseMovimiento(m)"><td><input type="checkbox" aria-label="Elegir movimiento" checked="@selMovimientos.Contains(m.Id)" @onchange="e=>MarcarMovimiento(m.Id,(bool)e.Value!)" /></td><td>@m.NombreBanco</td><td>@m.Fecha.ToString("dd/MM/yyyy")</td><td>@m.ConceptoOriginal</td>
+                        @* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia «Validar»: concepto marcado y sin cuenta final *@
+                        <td>@if(m.ConceptoEstandar==ConceptosBancarios.PendienteHomologar){<span class="badge warn">Pendiente de homologar</span>}else{@m.ConceptoEstandar@if(EsAValidar(m)){<br /><span class="badge warn" title="El concepto requiere validación: elegí el concepto final con «Cambiar concepto…» para completar la cuenta.">Validar</span>}}</td>
+                        <td class="numeric @(FormatoImporte.EsCero(m.Debitos)?"cero":"")">@FormatoImporte.Absoluto(m.Debitos)</td><td class="numeric @(FormatoImporte.EsCero(m.Creditos)?"cero":"")">@FormatoImporte.Absoluto(m.Creditos)</td><td>@m.ConceptoFinal</td><td>@m.CuentaFinal</td></tr></Virtualize></tbody></table></div>}
             </section>
         </div>
         <div class="sum"><span>Registro externo seleccionado: <strong>@(externoElegido==null?"—":FormatoImporte.Absoluto(externoElegido.Importe))</strong></span><span>Movimientos seleccionados (@selMovimientos.Count): <strong>@FormatoImporte.Absoluto(totalSeleccion)</strong></span>
             <span>Diferencia: <strong>@(externoElegido==null?"—":FormatoImporte.Absoluto(externoElegido.Importe-totalSeleccion))</strong>@if(PuedeConciliar){<strong> ✓ exacta</strong>}</span>
             <span class="muted">Sólo se concilia si la suma coincide. Verde: misma fecha e importe; amarillo: sólo el importe.</span></div>
+        }
     }
 }
 @if(dialogo==Dialogo.Eliminar&&sesionElegida!=null){<AvisoDialog Titulo="Eliminar sesión" Mensaje="@($"¿Eliminar la sesión «{sesionElegida.Nombre}» y todos sus datos?")" Nota="No se puede deshacer. Los movimientos del extracto no se tocan." Confirmar="Eliminar" Ocupado="ocupado" OnCerrar="TrasEliminar" />}
+@* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Diálogo de elegir el concepto estándar que pasa a ser el concepto final (maquetas 04-externa-cambiar-concepto-dialogo y -vacio) *@
+@if(dialogoConcepto)
+{
+    <div class="backdrop"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="titulo-cambiar-concepto">
+        <h2 id="titulo-cambiar-concepto">Cambiar concepto…</h2>
+        <div class="sub">@selMovimientos.Count.ToString("N0",ar) movimiento(s) pendiente(s) del extracto @nombresArchivos.</div>
+        @if(conceptosEstandar.Count==0)
+        {
+            <div class="empty"><h2>No hay conceptos estándar</h2><p class="muted">Homologá un movimiento desde el Procesador para crear un concepto estándar.</p></div>
+        }
+        else
+        {
+            <label>Concepto estándar existente<select @bind="idConceptoElegido"><option value="0">Elegí un concepto…</option>@foreach(var c in conceptosEstandar){<option value="@c.Id">@c.Nombre</option>}</select></label>
+            @if(ConceptoElegido!=null)
+            {
+                <div class="notice" role="status"><strong>Cuenta final al aplicar</strong> @CuentaAlAplicar(ConceptoElegido)<br />La cuenta elegida reemplaza la cuenta anterior. Si estaba vacía, se completa.<br />Si el concepto elegido requiere validación o no tiene cuenta, la cuenta final queda vacía.</div>
+                @if(!ConceptoEnSesion(ConceptoElegido)){<small>«@ConceptoElegido.Nombre» no está entre los conceptos de esta sesión. Los movimientos pasarán a «Resto».</small>}
+            }
+        }
+        <div class="foot"><button @onclick="CerrarCambioConcepto">Cancelar</button><button class="primary" @onclick="AplicarCambioConcepto" disabled="@(ocupado||ConceptoElegido==null)">Aplicar</button></div>
+    </div></div>
+}
 @if(dialogo==Dialogo.Finalizar){<AvisoDialog Titulo="Finalizar sesión" Mensaje="@MensajeFinalizar" Nota="La sesión queda de sólo lectura; Exportar sigue disponible." Confirmar="Finalizar" Ocupado="ocupado" OnCerrar="TrasFinalizar" />}
 @code {
-    enum Modo{Sesiones,Nueva} enum Pestana{Concepto,Resto,Conciliados} enum Dialogo{Ninguno,Eliminar,Finalizar}
+    enum Modo{Sesiones,Nueva} enum Pestana{Concepto,Resto} enum Dialogo{Ninguno,Eliminar,Finalizar}
+    // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 4, 6, 7 - Vista principal (Pendientes / Conciliados), lista de externos pendientes y candidatos ordenados por importe
+    enum Vista{Pendientes,Conciliados}
+    Vista vista=Vista.Pendientes; bool verExternosConciliados; List<ConciliacionItemExterno> externosVista=new();
+    void ActualizarVistaExternos()=>externosVista=verExternosConciliados?externos:externos.Where(x=>!x.Conciliado).ToList();
+    void CambiarVista(Vista v){vista=v;}
+    void TeclaExterno(KeyboardEventArgs e,ConciliacionItemExterno x){if(e.Key=="Enter"||e.Key==" ")ElegirExternoItem(x);}
+    // Los candidatos del externo elegido van primero: exactos (fecha e importe), después sólo importe, y el resto en su orden. Se recalcula sólo si cambia el externo o la lista.
+    List<MovimientoProcesado>? cacheBase; int cacheSel=-1,cacheFull,cacheImp; List<MovimientoProcesado> cacheVista=new();
+    List<MovimientoProcesado> Ordenada(List<MovimientoProcesado> origen)
+    {
+        var x=externoElegido;
+        if(x==null){cacheFull=cacheImp=0;return origen;}
+        if(ReferenceEquals(cacheBase,origen)&&cacheSel==x.Id)return cacheVista;
+        int Rango(MovimientoProcesado m){bool imp=Math.Abs(x.Importe)==ComparadorConciliacion.ImporteEfectivo(m);return imp?(ComparadorConciliacion.FechasIguales(x.Fecha,m.Fecha)?0:1):2;}
+        var con=origen.Select(m=>(m,r:Rango(m))).ToList();
+        cacheFull=con.Count(t=>t.r==0);cacheImp=con.Count(t=>t.r==1);
+        cacheVista=con.OrderBy(t=>t.r).Select(t=>t.m).ToList();cacheBase=origen;cacheSel=x.Id;
+        return cacheVista;
+    }
     sealed record FilaPar(ConciliacionPar Par,bool Primera);
     static readonly System.Globalization.CultureInfo ar=new("es-AR");
     List<ConciliacionSesion>? sesiones;
@@ -115,6 +178,13 @@ else
     List<ExtractoCandidato> candidatos=new(); HashSet<int> archivosElegidos=new(); List<ArchivoImportado> todosArchivos=new();
     List<string> conceptos=new(); HashSet<string> marcados=new(StringComparer.OrdinalIgnoreCase);
     ArchivoSubido? externo; List<ConciliacionItemExterno> items=new(); IReadOnlyList<IncidenciaFechaImportacion>? incidencias;
+    // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2, 3 - Conceptos que requieren validación (insignia) y estado del diálogo «Cambiar concepto»
+    HashSet<string> conceptosAValidar=new(StringComparer.OrdinalIgnoreCase);
+    bool dialogoConcepto; int idConceptoElegido; List<ConceptoEstandarListado> conceptosEstandar=new();
+    ConceptoEstandarListado? ConceptoElegido=>conceptosEstandar.FirstOrDefault(c=>c.Id==idConceptoElegido);
+    bool EsAValidar(MovimientoProcesado m)=>m.ConceptoEstandar!=ConceptosBancarios.PendienteHomologar&&string.IsNullOrWhiteSpace(m.CuentaFinal)&&!string.IsNullOrEmpty(m.ConceptoEstandar)&&conceptosAValidar.Contains(m.ConceptoEstandar);
+    static string CuentaAlAplicar(ConceptoEstandarListado c)=>c.RequiereValidacion?"(vacía: el concepto requiere validación)":c.IdCuentaContable.HasValue?$"{c.Cuenta} · {c.DescripcionCuenta}":"(vacía: el concepto no tiene cuenta)";
+    bool ConceptoEnSesion(ConceptoEstandarListado c){try{return (System.Text.Json.JsonSerializer.Deserialize<List<string>>(sesion?.ConceptosJson??"[]")??new()).Contains(c.Nombre,StringComparer.OrdinalIgnoreCase);}catch(System.Text.Json.JsonException){return true;}}
     bool editable=>sesion!=null&&sesion.Estado=="EnProceso";
     ConciliacionSesion? sesionElegida=>sesiones?.FirstOrDefault(s=>s.Id==idSeleccion);
     ConciliacionItemExterno? externoElegido=>externos.FirstOrDefault(x=>x.Id==selExterno&&!x.Conciliado);
@@ -213,11 +283,11 @@ else
     // ---- sesión activa ----
     async Task Retomar()
     {
-        aviso=error=null;sesion=sesionElegida;selMovimientos.Clear();totalSeleccion=0;selExterno=selPar=0;pestana=Pestana.Concepto;await Refrescar();
+        aviso=error=null;sesion=sesionElegida;selMovimientos.Clear();totalSeleccion=0;selExterno=selPar=0;pestana=Pestana.Concepto;vista=Vista.Pendientes;await Refrescar();
     }
     async Task Refrescar()
     {
-        if(sesion==null){externos=new();conConcepto=new();resto=new();pares=new();filasPares=new();nombresArchivos="";return;}
+        if(sesion==null){externos=new();externosVista=new();conConcepto=new();resto=new();pares=new();filasPares=new();nombresArchivos="";return;}
         try
         {
             int id=sesion.Id;var idsArchivos=sesion.IdsArchivos;
@@ -227,9 +297,10 @@ else
                 var sinConceptos=ConciliacionExternService.ObtenerMovimientosSinConcepto(id);
                 var conceptosSesion=System.Text.Json.JsonSerializer.Deserialize<List<string>>(sesion.ConceptosJson)??new List<string>();
                 var con=sinConceptos.Where(m=>conceptosSesion.Contains(m.ConceptoFinal,StringComparer.OrdinalIgnoreCase)).ToList();
-                return (N:string.Join(" · ",nombres),X:ConciliacionExternService.ObtenerTodosItemsExternos(id),C:con,Pa:ConciliacionExternService.ObtenerPares(id),Todos:sinConceptos);
+                return (N:string.Join(" · ",nombres),X:ConciliacionExternService.ObtenerTodosItemsExternos(id),C:con,Pa:ConciliacionExternService.ObtenerPares(id),Todos:sinConceptos,V:HomologacionStorage.ObtenerConceptosQueRequierenValidacion());
             });
-            nombresArchivos=r.N;externos=r.X;conConcepto=r.C;pares=r.Pa;resto=r.Todos;
+            // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Recarga de los conceptos marcados para mostrar la insignia Validar
+            nombresArchivos=r.N;externos=r.X;conConcepto=r.C;pares=r.Pa;resto=r.Todos;conceptosAValidar=r.V;ActualizarVistaExternos();
             var vistos=new HashSet<(int,int)>();
             filasPares=pares.Select(p=>new FilaPar(p,vistos.Add((p.IdSesion,p.IdItemExterno)))).ToList();
             var existentes=resto.Select(m=>m.Id).ToHashSet();selMovimientos.IntersectWith(existentes);RecalcularSeleccion();
@@ -294,10 +365,40 @@ else
         catch(Exception ex){error=ex is UnauthorizedAccessException||ex is InvalidOperationException?ex.Message:"No se pudo conciliar: "+ex.Message;await Refrescar();}
         finally{ocupado=false;}
     }
+    // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 3 - Cambiar el concepto final de los movimientos marcados
+    async Task AbrirCambioConcepto()
+    {
+        aviso=error=null;
+        try{conceptosEstandar=await Task.Run(()=>HomologacionStorage.ObtenerListadoConceptosEstandar());idConceptoElegido=0;dialogoConcepto=true;}
+        catch(Exception ex){error="No se pudieron leer los conceptos estándar: "+ex.Message;}
+    }
+    void CerrarCambioConcepto()=>dialogoConcepto=false;
+    async Task AplicarCambioConcepto()
+    {
+        var c=ConceptoElegido;if(c==null||sesion==null)return;
+        aviso=error=null;ocupado=true;
+        try
+        {
+            string usuario=await Access.RequireUser("AgrConciliacion");using var aud=AuditoriaContexto.Usar(usuario:usuario);
+            int s=sesion.Id,idConcepto=c.Id;var ids=selMovimientos.ToArray();
+            var r=await Task.Run(()=>ConciliacionExternService.CambiarConceptoFinal(s,ids,idConcepto));
+            dialogoConcepto=false;selMovimientos.Clear();
+            aviso=$"{r.Cambiados.ToString("N0",ar)} movimiento(s) pasaron a «{r.Concepto}». "+(r.Cuenta.Length>0?$"Cuenta final: {r.Cuenta}.":r.RequiereValidacion?"El concepto requiere validación: la cuenta final quedó vacía.":"El concepto no tiene cuenta: la cuenta final quedó vacía.")+(r.FueraDeLosConceptosDeLaSesion?" Ya no figuran en «Con concepto seleccionado»: están en «Resto».":"");
+            await Refrescar();
+        }
+        catch(Exception ex)
+        {
+            dialogoConcepto=false;
+            // La operación es una transacción: ante cualquier error no se guardó nada.
+            error="No se pudo cambiar el concepto final. "+ex.Message+" No se guardó ningún cambio.";
+            await Refrescar();
+        }
+        finally{ocupado=false;}
+    }
     async Task Desconciliar()
     {
         aviso=error=null;
-        if(selPar==0){error="Elegí un par en la pestaña Conciliados.";pestana=Pestana.Conciliados;return;}
+        if(selPar==0){error="Elegí un par en la pestaña Conciliados.";vista=Vista.Conciliados;return;}
         ocupado=true;
         try{await Access.Require("AgrConciliacion");int id=selPar;await Task.Run(()=>ConciliacionExternService.DesconciliarPar(id));selPar=0;aviso="Grupo desconciliado.";await Refrescar();}
         catch(Exception ex){error=ex is UnauthorizedAccessException||ex is InvalidOperationException?ex.Message:"No se pudo desconciliar: "+ex.Message;await Refrescar();}
