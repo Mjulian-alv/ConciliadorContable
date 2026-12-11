@@ -2027,3 +2027,9 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 **Pedido:** «Controlas por favor en la conciliacion de P y R que se exporte el operador cuando se exporta el resultado» (Línea 1).
 
 **Ejecutado:** el Excel de la conciliación PyR (`ConciliacionPyRExcelExporter`, compartido por escritorio y web) omitía el Operador aunque la pantalla lo mostraba. Se agregó la columna «Operador» en la hoja Detalle, después de Proveedor, y una verificación en `PyRWebTests`. 50 pruebas correctas.
+
+## TAREA 00276 — 11/12/2026
+
+**Pedido:** «hace merge y push. y genera el web solamente sin el appsettings».
+
+**Ejecutado:** merge de `feature/00268` a `main` (--no-ff) y push de `main`. Versión **1.4.1** (PARCHE: corrección 00275) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.4.1.sql`. Paquete sólo web `output/ConciliadorContable-1.4.1-web.rar`, sin los `appsettings*.json`. Tag `v1.4.1`.
