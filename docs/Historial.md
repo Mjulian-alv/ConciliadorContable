@@ -2021,3 +2021,9 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 **Pedido:** «publicala asi la pruebo» (publicar las líneas 10 a 12 de la 00268).
 
 **Ejecutado:** versión **1.4.0** (MENOR: funcionalidad nueva; no cambia el esquema) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.4.0.sql` (sólo registra la versión). Paquetes `output/ConciliadorContable-1.4.0-{web,escritorio}.rar` y `output/LEEME-1.4.0.txt`. Tag `v1.4.0`. No se pushea ni se mergea; la 00268 sigue abierta.
+
+## TAREA 00275 — 11/12/2026
+
+**Pedido:** «Controlas por favor en la conciliacion de P y R que se exporte el operador cuando se exporta el resultado» (Línea 1).
+
+**Ejecutado:** el Excel de la conciliación PyR (`ConciliacionPyRExcelExporter`, compartido por escritorio y web) omitía el Operador aunque la pantalla lo mostraba. Se agregó la columna «Operador» en la hoja Detalle, después de Proveedor, y una verificación en `PyRWebTests`. 50 pruebas correctas.

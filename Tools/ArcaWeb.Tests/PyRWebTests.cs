@@ -56,6 +56,9 @@ static class PyRWebTests
                 ConciliacionPyRExcelExporter.Exportar(r,work.Profile!.Profile.Nombre,path);
                 using var expected=new XLWorkbook(path);using var actual=new XLWorkbook(new MemoryStream(Wait(work.Export())));
                 Check(actual.Worksheets.Count==2);
+                // Fecha: 11/12/2026 - TAREA: 00275 - Linea: 1 - El Excel de PyR exporta el operador
+                Check(actual.Worksheet("Detalle").Row(2).CellsUsed().Any(c=>c.GetString()=="Operador"),"El Excel PyR no exporta el Operador");
+                Check(actual.Worksheet("Detalle").CellsUsed().Any(c=>c.GetString()=="Operador ejemplo"),"El Excel PyR no trae valores de Operador");
                 foreach(var e in expected.Worksheets){var a=actual.Worksheet(e.Name);Check(a.LastRowUsed()!.RowNumber()==e.LastRowUsed()!.RowNumber());
                     foreach(var cell in e.CellsUsed()){var compared=a.Cell(cell.Address.RowNumber,cell.Address.ColumnNumber);Check(cell.Value.Equals(compared.Value)&&cell.Style.Equals(compared.Style),"Diferencia de valor o estilo en Excel PyR");}}
             }finally{File.Delete(path);}

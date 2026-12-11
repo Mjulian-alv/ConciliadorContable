@@ -24,6 +24,9 @@ namespace ArcaCliente.Services
             ("Asiento",        x => x.Asiento,              false),
             ("Número PRESEA",  x => x.NumeroPresea,         false),
             ("Proveedor",      x => x.Proveedor,            false),
+            // Fecha: 11/12/2026 - TAREA: 00275 - Linea: 1 - Exporta el operador (usuario de PRESEA que cargó el asiento)
+            // La pantalla ya lo mostraba (PyRResults.razor y la grilla del escritorio) pero el Excel lo omitía.
+            ("Operador",       x => x.Operador,             false),
             ("Importe PRESEA", x => x.ImportePresea,        true),
             ("Diferencia",     x => x.Diferencia,           true),
         };
