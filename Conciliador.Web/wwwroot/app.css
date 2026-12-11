@@ -88,3 +88,29 @@ tr.activa:focus-visible td{outline-color:#fff}
 .sugeridos{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;margin:10px 0 0;font-size:12px}
 .sugeridos .leyenda{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-2px}
 .sugeridos .leyenda.full{background:#bfeccf;box-shadow:inset 0 0 0 1px #1f9d55}.sugeridos .leyenda.imp{background:#ffe9a6;box-shadow:inset 0 0 0 1px #d9a400}
+
+/* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 11 - La franja de la sesión (archivos elegidos) y sus botones quedan fijos arriba de la ventana al bajar por la página. */
+.sesion-fija{position:sticky;top:0;z-index:30;background:#f3f5f7;padding:8px 0 2px;margin-top:-8px}
+.sesion-fija .actions{margin:12px 0 8px!important}
+/* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - Grillas Syncfusion de la conciliación externa: encabezado fijo en su marco, colores de selección y candidatos. */
+.grilla-conc .e-grid{border-radius:6px;font-size:13px;border-color:var(--line)}
+.grilla-conc .e-headercell{background:#f5f8f9;font-weight:600;color:#243b48}
+.grilla-conc .e-rowcell{padding-top:6px;padding-bottom:6px}
+.grilla-conc .e-rowcell .badge{margin-left:6px}
+.grilla-conc .e-row .e-rowcell.e-selectionbackground{background:#0f6b66!important;color:#fff!important;font-weight:600}
+.grilla-movs .e-row .e-rowcell.e-selectionbackground{background:#a9d8d3!important;color:#12332f!important}
+.grilla-movs .e-headercell .e-checkbox-wrapper{visibility:hidden}
+.grilla-conc tr.match-full>td{background:#bfeccf}.grilla-conc tr.match-imp>td{background:#ffe9a6}
+.grilla-conc tr.match-full>td:first-child{box-shadow:inset 5px 0 0 #1f9d55}.grilla-conc tr.match-imp>td:first-child{box-shadow:inset 5px 0 0 #d9a400}
+/* Fecha: 10/12/2026 - TAREA: 00268 - Linea: 12 - Menú lateral colapsado: sólo los íconos. */
+.sidebar,.main-shell{transition:width .15s,margin-left .15s}
+.app-shell.colapsado .sidebar{width:68px;padding:27px 8px;align-items:stretch}
+.app-shell.colapsado .main-shell{margin-left:68px}
+.app-shell.colapsado .brand{margin:14px 0 24px;justify-content:center}
+.app-shell.colapsado .brand>span:not(.brand-mark),.app-shell.colapsado .nav-caption,.app-shell.colapsado .nav-t,.app-shell.colapsado .sidebar-foot{display:none}
+.app-shell.colapsado .sidebar nav a{justify-content:center;padding:12px 0}
+.topbar-izq{display:inline-flex;align-items:center;gap:12px}
+.menu-toggle{min-height:0;width:32px;height:32px;padding:0;border:1px solid var(--line);background:#fff;color:#243b48;border-radius:6px;font-size:16px;line-height:1}
+.menu-toggle:hover{background:#eef3f5}
+.nav-t{font-style:normal}
+@media(max-width:760px){.menu-toggle{display:none}}

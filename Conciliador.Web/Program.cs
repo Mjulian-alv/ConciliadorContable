@@ -7,6 +7,7 @@ using ArcaCliente.Web.Data;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using System.Threading.RateLimiting;
 using System.Globalization;
+using Syncfusion.Blazor; // Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - AddSyncfusionBlazor
 var builder=WebApplication.CreateBuilder(args);
 CultureInfo.DefaultThreadCurrentCulture=CultureInfo.GetCultureInfo("es-AR");CultureInfo.DefaultThreadCurrentUICulture=CultureInfo.GetCultureInfo("es-AR");
 bool demo=builder.Configuration.GetValue<bool>("Web:Demo");
@@ -42,6 +43,11 @@ builder.Services.AddScoped<PyRWorkspace>();
 builder.Services.AddScoped<AgrupadorWorkspace>();
 // Fecha: 03/12/2026 - TAREA: 00180 - Linea: 4,5,6 - Estado de «Generar asientos» por circuito: el archivo cargado y lo decidido sobrevive a ir a otra pantalla y volver.
 builder.Services.AddScoped<AsientosCircuito>();
+// Fecha: 10/12/2026 - TAREA: 00268 - Linea: 10 - Syncfusion Blazor (grillas de la conciliación externa). La clave de licencia sale de la configuración (SyncfusionLicenseKey):
+// va vacía en el appsettings.json versionado (el repo es público) y se carga en el del servidor o en la variable de entorno SyncfusionLicenseKey. Sin clave la web arranca igual, con el cartel de prueba de Syncfusion.
+var syncfusionKey=builder.Configuration["SyncfusionLicenseKey"];
+if(!string.IsNullOrWhiteSpace(syncfusionKey))Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(syncfusionKey);
+builder.Services.AddSyncfusionBlazor();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(o=>{o.DisconnectedCircuitRetentionPeriod=TimeSpan.FromMinutes(2);});
 builder.Services.AddRazorPages();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});
