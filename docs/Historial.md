@@ -2057,3 +2057,9 @@ Decisiones: asientos extra propios; conviven los dos formatos; alerta informativ
 - Documentación: `docs/asientos-estudio/README.md` (formato nuevo y A17).
 - Revisiones de Codex: `docs/Revisiones/00300-review-1.md` (8 hallazgos, todos corregidos) y `00300-review-2.md` (7 hallazgos, corregidos después de la ronda y sin re-revisión: no hay tercera). Pruebas: 220, con el Excel real.
 - Versión: **no se publicó**; queda en la rama `feature/00300`, sin mergear.
+
+## TAREA 00301 — 17/12/2026
+
+**Pedido:** «mergeá feature/00300 a main y pusheá, y publica».
+
+**Ejecutado:** merge de `feature/00300` a `main` (--no-ff) y push. Versión **1.5.0** (MENOR: funcionalidad nueva de la 00300) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.5.0.sql` (sólo registra la versión). Paquete sólo web `output/ConciliadorContable-1.5.0-web.rar`, sin los `appsettings*.json` (el módulo de asientos es sólo web; no se generó el de escritorio). Tag `v1.5.0`.
