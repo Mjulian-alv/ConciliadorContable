@@ -13,7 +13,9 @@ public sealed class ParserBancos : IAsientoParser
 
     private static readonly Regex EncabezadoAsiento = new(@"^ASIENTO\s+(\d+)\b(.*)$", RegexOptions.Compiled);
 
-    public IReadOnlyList<HojaLeida> Leer(LibroCrudo libro) => libro.Hojas.Select(LeerHoja).ToList();
+    // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Cada hoja se lee con el formato que tiene: la del formato nuevo se reconoce por su fila de títulos «Cuenta | Descripción | Debe | Haber».
+    public IReadOnlyList<HojaLeida> Leer(LibroCrudo libro) =>
+        libro.Hojas.Select(h => LectorBancosFormatoNuevo.FilaTitulos(h) is > 0 and var t ? LectorBancosFormatoNuevo.Leer(h, libro.Nombre, t) : LeerHoja(h)).ToList();
 
     private static HojaLeida LeerHoja(HojaCruda h)
     {

@@ -48,6 +48,7 @@ public static class Validador
                     case EstadoAsiento.VacioOmitido:
                         alertas.Add(Nueva("A8", Severidad.Informativa, "Asiento vacío o en cero omitido", "No tiene líneas con importe.",
                             "No se registra y no consume número correlativo.", a));
+                        alertas.AddRange(AlertasSinImporte(a)); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - Revisión 1 de Codex, hallazgo 7: un asiento omitido por vacío también avisa sus filas sin importe.
                         calculados.Add(Omitido(a));
                         break;
                     case EstadoAsiento.NoSeRegistra:
@@ -101,6 +102,8 @@ public static class Validador
                 $"Fila sin código ni nombre con Debe {Importe(s.Debe)} y Haber {Importe(s.Haber)} cargados a mano.",
                 "Se ignora: una fila sin código y sin nombre no es un movimiento. Conviene borrarla del Excel.", a, s, resolucion: ResolucionAlerta.Ignorada,
                 detalle: $"Debe {Importe(s.Debe)} · Haber {Importe(s.Haber)}"));
+
+        locales.AddRange(AlertasSinImporte(a)); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - A17 de las filas sin importe de un asiento que sí se registra.
 
         var efectivas = a.Lineas.Where(l => !l.FilaSuelta).ToList();
         var codigos = new string[efectivas.Count];
@@ -196,6 +199,11 @@ public static class Validador
             : EstadoVista.Ok;
         return (new AsientoCalculado { Origen = a, Estado = estado, Lineas = lineas }, locales);
     }
+
+    // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - A17: línea con cuenta y sin importe en Debe ni Haber. El parser la dejó afuera del asiento; se avisa para que Contable sepa que no salió.
+    private static IEnumerable<Alerta> AlertasSinImporte(AsientoLeido a) =>
+        a.LineasSinImporte.Select(s => Nueva("A17", Severidad.Informativa, "Línea sin importe omitida", "La línea tiene cuenta pero Debe y Haber están vacíos.",
+            "No sale en el TXT. Si debía tener importe, cargalo en el Excel y volvé a cargarlo.", a, s));
 
     // ------------------------------------------------------------------ códigos (A1, A2)
     private static string NormalizarCodigo(LineaLeida l, AsientoLeido a, List<Alerta> locales, string cuenta)

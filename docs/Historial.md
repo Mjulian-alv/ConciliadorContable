@@ -2033,3 +2033,27 @@ los usuarios SQL en claro —sin contraseñas—, y el repo es público. Viene d
 **Pedido:** «hace merge y push. y genera el web solamente sin el appsettings».
 
 **Ejecutado:** merge de `feature/00268` a `main` (--no-ff) y push de `main`. Versión **1.4.1** (PARCHE: corrección 00275) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.4.1.sql`. Paquete sólo web `output/ConciliadorContable-1.4.1-web.rar`, sin los `appsettings*.json`. Tag `v1.4.1`.
+
+## TAREA 00300 — 17/12/2026
+
+### Lo que se pidió
+
+> Adaptar el parser BANCOS de AsientosEstudio.Core al formato nuevo de «ASIENTOS BANCOS 09-2026.xlsx» (el que preparan los usuarios de Contable).
+> 1. Parser del formato nuevo (una hoja por banco, un asiento sin «ASIENTO n», títulos Cuenta | Descripción | Debe | Haber, cierre «Total» + «Diferencia (Haber - Debe)») y detección del tipo sin confundirlo con DEVENGAMIENTOS; se mantiene también el formato viejo.
+> 2. Mes leído del título de A1 (09-2026, 09 2026, 09.2026, - 09- 2026), ignorando fechas dd/mm/aaaa (caso MACRO) y con el nombre del archivo como respaldo.
+> 3. Asientos extra bajo el total, sin encabezado (BBVA, COMAFI, MACRO): salen como asientos propios numerados a continuación.
+> 4. Excluir los bloques «Este asiento no se registra» (transferencias entre bancos) y omitir las líneas con cuenta y sin importe, con alerta informativa.
+> 5. Pruebas con ese Excel real.
+
+Decisiones: asientos extra propios; conviven los dos formatos; alerta informativa para las líneas sin importe. Sin cambio de pantallas (no aplica Diseño previo).
+
+### Lo ejecutado
+
+- `Parsers/LectorBancosFormatoNuevo.cs` (nuevo): lee la hoja del formato nuevo. `ParserBancos` elige el lector hoja por hoja según la fila de títulos.
+- `Meses.BuscarEnTitulo` (`Texto.cs`): el mes «mm sep aaaa» del título, sin tomar el que es parte de una fecha completa.
+- `DetectorTipo`: las hojas del formato nuevo cuentan por su fila «Diferencia» y no por «Total» (que es de DEVENGAMIENTOS).
+- `AsientoLeido.LineasSinImporte` y alerta **A17** (informativa) en el `Validador`.
+- Pruebas: `ParserBancosFormatoNuevoTests` (6, con planillas armadas) y 3 con el Excel real (15 hojas, 18 asientos registrables, 10 bloques «no se registra», 2 líneas sin importe, TXT 0001–0018 fecha 30/09/2026; Debe y Haber difieren en 0,01).
+- Documentación: `docs/asientos-estudio/README.md` (formato nuevo y A17).
+- Revisiones de Codex: `docs/Revisiones/00300-review-1.md` (8 hallazgos, todos corregidos) y `00300-review-2.md` (7 hallazgos, corregidos después de la ronda y sin re-revisión: no hay tercera). Pruebas: 220, con el Excel real.
+- Versión: **no se publicó**; queda en la rama `feature/00300`, sin mergear.

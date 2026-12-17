@@ -14,6 +14,16 @@ public static class DetectorTipo
         foreach (var h in libro.Hojas)
         {
             if (Meses.TryParse(h.Nombre, out _) && h.Nombre.Trim().Length <= 8) devengamientos++; // una hoja por mes, nombrada «MM-AAAA»
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Revisión 1 de Codex, hallazgo 4: FilaTitulos ya exige el cierre «Diferencia» (y descarta las hojas con «SUMATORIA DEL ASIENTO»),
+            // así que una hoja de otro tipo no vota por BANCOS solo por traer esos títulos.
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Formato nuevo de BANCOS: su cierre es «Total» + «Diferencia (Haber - Debe)». El «Total» a secas lo usa DEVENGAMIENTOS, así que en estas hojas
+            // no se cuenta como tal: se cuenta la fila «Diferencia», que es propia de este formato.
+            if (LectorBancosFormatoNuevo.FilaTitulos(h) > 0)
+            {
+                var difs = Enumerable.Range(1, h.UltimaFila).Count(f => LectorBancosFormatoNuevo.EsDiferencia(h, f));
+                bancos += difs > 0 ? difs : (Meses.TryParse(h.Nombre, out _) ? 0 : 1); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Revisión 2 de Codex, hallazgo 1: sin fila «Diferencia» la hoja igual vota por BANCOS (salvo que se llame como un mes, que es la firma de DEVENGAMIENTOS)
+                continue;
+            }
             for (var f = 1; f <= h.UltimaFila; f++)
             {
                 var a = Texto.Normalizar(h.Texto(f, 1));
@@ -29,11 +39,12 @@ public static class DetectorTipo
             [TipoPlanilla.Bancos] = bancos, [TipoPlanilla.Devengamientos] = devengamientos, [TipoPlanilla.Varios] = varios,
         };
         var mejor = puntajes.OrderByDescending(kv => kv.Value).First();
-        if (mejor.Value == 0) return new Deteccion(null, puntajes, "No se reconoció ningún asiento: faltan las filas de cierre («SUMATORIA DEL ASIENTO», «TOTAL DEL ASIENTO» o «TOTAL»).");
+        if (mejor.Value == 0) return new Deteccion(null, puntajes, "No se reconoció ningún asiento: faltan las filas de cierre («SUMATORIA DEL ASIENTO», «Diferencia (Haber - Debe)», «TOTAL DEL ASIENTO» o «TOTAL»).");
 
         var evidencia = mejor.Key switch
         {
-            TipoPlanilla.Bancos => $"{mejor.Value} filas «SUMATORIA DEL ASIENTO» en {libro.Hojas.Count} hojas.",
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Texto de la evidencia de la detección para el formato nuevo.
+            TipoPlanilla.Bancos => $"{mejor.Value} cierres de asiento («SUMATORIA DEL ASIENTO» o «Total» + «Diferencia») en {libro.Hojas.Count} hojas.",
             TipoPlanilla.Varios => $"{mejor.Value} filas «TOTAL ASIENTO» / «TOTAL DEL ASIENTO».",
             _ => $"Hojas con nombre de mes y {mejor.Value} filas de cierre «TOTAL».",
         };

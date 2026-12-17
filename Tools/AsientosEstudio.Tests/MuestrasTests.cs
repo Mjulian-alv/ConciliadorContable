@@ -83,6 +83,25 @@ static class MuestrasTests
             Afirmar.Igual(TipoPlanilla.Devengamientos, Sesion("ASIENTO DEVENGAMIENTOS.xlsx").Tipo!.Value);
             Afirmar.Igual(TipoPlanilla.Varios, Sesion("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx").Tipo!.Value);
         });
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 5 - De punta a punta con el formato nuevo: el TXT sale con 18 asientos numerados 0001–0018, fecha 30/09/2026 y sin la transferencia entre bancos.
+        test("Sesión real BANCOS 09-2026 (formato nuevo): se detecta solo y el TXT sale con 18 asientos 0001–0018, fecha 30/09/2026 y conceptos «09-2026-HOJA»", () =>
+        {
+            var s = Sesion("ASIENTOS BANCOS 09-2026.xlsx");
+            Afirmar.Igual(TipoPlanilla.Bancos, s.Tipo!.Value);
+            var r = s.Generar(new OpcionesTxt());
+            Afirmar.Verdad(r.Ok, "validaciones"); Afirmar.Igual(18, r.Plan.Asientos.Count);
+            var lineas = System.Text.Encoding.GetEncoding(1252).GetString(r.Bytes!).Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+            Afirmar.Igual(r.Lineas, lineas.Length);
+            Afirmar.Verdad(lineas.All(l => l.Split('\t').Length == 11 && l.StartsWith("30/09/2026\t")), "11 columnas y fecha 30/09/2026");
+            Afirmar.Igual("0001", lineas[0].Split('\t')[1]); Afirmar.Igual("0018", lineas[^1].Split('\t')[1]);
+            Afirmar.Verdad(lineas[0].Split('\t')[5] == "09-2026-NBSF" && lineas.Any(l => l.EndsWith("09-2026-MACRO FACE" + new string('\t', 5))), "conceptos MM-AAAA-HOJA");
+            Afirmar.Verdad(!lineas.Any(l => l.Split('\t')[2].Length == 0), "ninguna línea sin cuenta");
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 3 - Cada asiento adicional (BBVA, MACRO, COMAFI) tiene su propio número, distinto del principal de su banco.
+            var porConcepto = lineas.Select(l => l.Split('\t')).GroupBy(c => c[5]).ToDictionary(g => g.Key, g => g.Select(c => c[1]).Distinct().ToList());
+            foreach (var kv in porConcepto) Console.WriteLine($"   {kv.Key}: asientos {string.Join(", ", kv.Value)}");
+            foreach (var banco in new[] { "BBVA", "MACRO", "COMAFI" }) Afirmar.Igual(2, porConcepto["09-2026-" + banco].Count, banco);
+            Afirmar.Igual(18, porConcepto.Values.SelectMany(x => x).Distinct().Count());
+        });
         test("Sesión real VARIOS: el nombre dice 05 a 08, septiembre aparece como A9 y al elegir solo 05–08 salen 93 asientos y 581 líneas", () =>
         {
             var s = Sesion("ASIENTOS VARIOS 05-2026 a 08-2026.xlsx");
@@ -398,6 +417,35 @@ static class MuestrasTests
             Afirmar.Verdad(conFormula.Count > 0, "el archivo debería tener importes con fórmula");
             var malas = conFormula.Where(t => t.h.Problema(t.f, t.c) != ProblemaImporte.Ninguno).ToList();
             Afirmar.Igual(0, malas.Count, $"importes con fórmula sin valor ({conFormula.Count} con fórmula)");
+        });
+
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 5 - ASIENTOS BANCOS 09-2026.xlsx: el formato nuevo de Contable, con el archivo real (15 hojas, todas cuadran).
+        test("BANCOS 09-2026 (formato nuevo): se detecta BANCOS y se leen 15 hojas con 18 asientos registrables (15 + BBVA, COMAFI y MACRO) y 10 bloques «no se registra»", () =>
+        {
+            var crudo = LectorLibro.Leer(Path.Combine(Carpeta(), "ASIENTOS BANCOS 09-2026.xlsx"));
+            Afirmar.Igual(TipoPlanilla.Bancos, DetectorTipo.Detectar(crudo).Tipo!.Value);
+            var libro = new LibroLeido { Tipo = TipoPlanilla.Bancos, Nombre = crudo.Nombre, HashExcel = crudo.HashExcel, Hojas = new ParserBancos().Leer(crudo) };
+            Afirmar.Igual(15, libro.Hojas.Count);
+            Afirmar.Igual(18, libro.Asientos.Count(a => a.Estado == EstadoAsiento.Registrable));
+            Afirmar.Igual(10, libro.Asientos.Count(a => a.Estado == EstadoAsiento.NoSeRegistra));
+            Afirmar.Verdad(libro.Asientos.All(a => a.Mes == new Mes(2026, 9)), "todos son de septiembre de 2026, también MACRO, cuyo título trae otras fechas");
+            Afirmar.Igual("09-2026-NBSF", libro.Hojas[0].Asientos[0].Concepto);
+            foreach (var h in new[] { "BBVA", "COMAFI", "MACRO" })
+                Afirmar.Igual(2, libro.Hojas.Single(x => x.Nombre == h).Asientos.Count(a => a.Estado == EstadoAsiento.Registrable), h);
+        });
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4,5 - A17 (líneas sin importe) y balance de los 18 asientos del Excel real.
+        test("BANCOS 09-2026 (formato nuevo): sin alertas bloqueantes, 2 líneas sin importe (A17: BNA CA y BNA CC) y Debe y Haber iguales al centavo", () =>
+        {
+            var crudo = LectorLibro.Leer(Path.Combine(Carpeta(), "ASIENTOS BANCOS 09-2026.xlsx"));
+            var libro = new LibroLeido { Tipo = TipoPlanilla.Bancos, Nombre = crudo.Nombre, HashExcel = crudo.HashExcel, Hojas = new ParserBancos().Leer(crudo) };
+            var r = Validador.Validar(libro);
+            Afirmar.Igual(0, r.Alertas.Count(a => a.Severidad == Severidad.Bloqueante), "bloqueantes");
+            Afirmar.Igual(0, r.Alertas.Count(a => a.Codigo is "A1" or "A3" or "A11"), "líneas sin cuenta, sueltas o sin valor");
+            Afirmar.Igual("BNA CA|BNA CC", string.Join("|", r.Alertas.Where(a => a.Codigo == "A17").Select(a => a.Hoja!).OrderBy(x => x)));
+            var reg = libro.Asientos.Where(a => a.Estado == EstadoAsiento.Registrable).ToList();
+            var debe = reg.Sum(a => a.Lineas.Sum(l => Redondeado(l.Debe))); var haber = reg.Sum(a => a.Lineas.Sum(l => Redondeado(l.Haber)));
+            Console.WriteLine($"   BANCOS 09-2026: Debe {debe:N2} · Haber {haber:N2}");
+            Afirmar.Verdad(Math.Abs(debe - haber) <= 0.05m, $"Debe {debe} vs Haber {haber}");
         });
     }
 }

@@ -1,4 +1,4 @@
-// Fecha: 12/11/2026 - TAREA: 00180 - Linea: 1 - Arnés mínimo, el mismo estilo que AgrupadorWeb.Tests.
+﻿// Fecha: 12/11/2026 - TAREA: 00180 - Linea: 1 - Arnés mínimo, el mismo estilo que AgrupadorWeb.Tests.
 // Las pruebas de aceptación con los Excel reales leen la carpeta de la variable ASIENTOS_MUESTRAS y se saltan, avisando, si no está:
 // los Excel son datos contables reales y no se commitean (decisión D3 de la guía).
 using System.Globalization;
@@ -17,6 +17,7 @@ Console.WriteLine("Cultura de la prueba: " + CultureInfo.CurrentCulture.Name);
 TextoTests.Run(Test);
 LectorLibroTests.Run(Test);
 ParserBancosTests.Run(Test);
+ParserBancosFormatoNuevoTests.Run(Test); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1,2,3,4 - BANCOS formato nuevo
 ParserDevengamientosTests.Run(Test); // Fecha: 12/11/2026 - TAREA: 00180 - Linea: 2
 ParserVariosTests.Run(Test); // Fecha: 12/11/2026 - TAREA: 00180 - Linea: 3
 CentavoTests.Run(Test); // Fecha: 13/11/2026 - TAREA: 00180 - Linea: 5
