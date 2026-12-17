@@ -2055,3 +2055,5 @@ Decisiones: asientos extra propios; conviven los dos formatos; alerta informativ
 - `AsientoLeido.LineasSinImporte` y alerta **A17** (informativa) en el `Validador`.
 - Pruebas: `ParserBancosFormatoNuevoTests` (6, con planillas armadas) y 3 con el Excel real (15 hojas, 18 asientos registrables, 10 bloques «no se registra», 2 líneas sin importe, TXT 0001–0018 fecha 30/09/2026; Debe y Haber difieren en 0,01).
 - Documentación: `docs/asientos-estudio/README.md` (formato nuevo y A17).
+- Revisiones de Codex: `docs/Revisiones/00300-review-1.md` (8 hallazgos, todos corregidos) y `00300-review-2.md` (7 hallazgos, corregidos después de la ronda y sin re-revisión: no hay tercera). Pruebas: 220, con el Excel real.
+- Versión: **no se publicó**; queda en la rama `feature/00300`, sin mergear.

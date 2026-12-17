@@ -24,14 +24,16 @@ internal static class LectorBancosFormatoNuevo
     // títulos al pie de una hoja del formato viejo la haría perder sus «ASIENTO n»). Tiene que traer también el cierre «Diferencia (Haber - Debe)» y no el «SUMATORIA DEL ASIENTO» del viejo.
     public static int FilaTitulos(HojaCruda h)
     {
-        var titulos = 0; var dif = false;
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Revisión 2 de Codex, hallazgos 1 y 5: alcanza con «Diferencia» o con un «Total» (si falta la fila «Diferencia» la hoja sigue siendo del formato nuevo y no se pierde en silencio
+        // por el lector viejo), pero una hoja con «ASIENTO n» o «SUMATORIA DEL ASIENTO» es del formato viejo aunque tenga más abajo una tabla auxiliar con los títulos nuevos.
+        var titulos = 0; var cierre = false;
         for (var f = 1; f <= h.UltimaFila; f++)
         {
             if (titulos == 0 && EsTitulos(h, f)) titulos = f;
-            if (EsDiferencia(h, f)) dif = true;
-            if (Texto.Normalizar(h.Texto(f, 2)) == "SUMATORIA DEL ASIENTO") return 0;
+            if (titulos != 0 && f > titulos && (EsDiferencia(h, f) || EsTotal(h, f))) cierre = true;
+            if (Texto.Normalizar(h.Texto(f, 2)) == "SUMATORIA DEL ASIENTO" || System.Text.RegularExpressions.Regex.IsMatch(Texto.Normalizar(h.Texto(f, 1)), @"^ASIENTO\s+[0-9]+\b")) return 0;
         }
-        return dif ? titulos : 0;
+        return cierre ? titulos : 0;
     }
 
     /// <summary>Total del asiento: «Total» en la descripción y sin código de cuenta.</summary>
@@ -62,7 +64,9 @@ internal static class LectorBancosFormatoNuevo
     }
 
     // Un asiento adicional cuadra cuando su Debe y su Haber suman lo mismo: solo entonces una fila en blanco o una nota lo separa del siguiente.
-    private static bool Cuadra(BorradorAsiento a) => a.Lineas.Count > 0 && a.Lineas.Sum(l => l.Debe) == a.Lineas.Sum(l => l.Haber);
+    // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 3 - Revisión 2 de Codex, hallazgo 2: la separación ya no depende de que el adicional cuadre (dos adicionales descuadrados que se compensan salían como uno solo y no avisaban):
+    // se separa cuando el abierto ya tiene Debe y Haber. Una fila en blanco entre el Debe y el Haber de un mismo adicional (solo Debe hasta ahí) no lo parte.
+    private static bool TieneAmbosLados(BorradorAsiento a) => a.Lineas.Any(l => l.Debe != 0m) && a.Lineas.Any(l => l.Haber != 0m);
 
     public static HojaLeida Leer(HojaCruda h, string nombreLibro, int filaTitulos)
     {
@@ -73,7 +77,8 @@ internal static class LectorBancosFormatoNuevo
         var asientos = new List<AsientoLeido>();
         BorradorAsiento? actual = null;
         var hayDiferencia = Enumerable.Range(filaTitulos + 1, Math.Max(0, h.UltimaFila - filaTitulos)).Any(f => EsDiferencia(h, f));
-        var hayTotal = Enumerable.Range(filaTitulos + 1, Math.Max(0, h.UltimaFila - filaTitulos)).Any(f => EsCierre(h, f, hayDiferencia));
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - Revisión 2 de Codex, hallazgo 4: «hay total» es cualquier fila «Total», no solo la que tiene «Diferencia» pegada (una nota entre las dos no debe habilitar el rótulo antes del total).
+        var hayTotal = Enumerable.Range(filaTitulos + 1, Math.Max(0, h.UltimaFila - filaTitulos)).Any(f => EsTotal(h, f));
         var enTotal = false;       // ya pasó el total del asiento principal: lo que sigue son asientos adicionales
         var noSeRegistra = false;  // ya empezó el bloque de transferencias: va hasta el final de la hoja
         var numero = 0;
@@ -121,19 +126,21 @@ internal static class LectorBancosFormatoNuevo
                 continue;
             }
 
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 3 - Revisión 2 de Codex, hallazgo 6: un subtotal rotulado «Total» que no es el cierre no es un movimiento: se ignora y no descuadra el asiento.
+            if (EsTotal(h, fila)) continue;
             if (EsDiferencia(h, fila)) continue; // la diferencia lleva un importe en D: no es un movimiento
 
             if (a.Length == 0 && b.Length == 0 && !tieneImporte)
             {
                 // Una fila en blanco separa un asiento adicional del siguiente, pero solo si el que está abierto ya cuadra (una fila vacía entre su Debe y su Haber no lo parte).
-                if (enTotal && actual is not null && Cuadra(actual)) Cerrar();
+                if (enTotal && actual is not null && TieneAmbosLados(actual)) Cerrar();
                 continue;
             }
 
             // Una nota suelta (p. ej. «Por actualización valor cuota» debajo de un asiento adicional): texto sin código ni importes. Si el adicional ya cuadra, la nota también lo separa del siguiente.
             if (!tieneImporte && !Texto.PareceCodigo(a))
             {
-                if (enTotal && actual is not null && Cuadra(actual)) Cerrar();
+                if (enTotal && actual is not null && TieneAmbosLados(actual)) Cerrar();
                 continue;
             }
 

@@ -20,8 +20,8 @@ public static class DetectorTipo
             // no se cuenta como tal: se cuenta la fila «Diferencia», que es propia de este formato.
             if (LectorBancosFormatoNuevo.FilaTitulos(h) > 0)
             {
-                for (var f = 1; f <= h.UltimaFila; f++)
-                    if (LectorBancosFormatoNuevo.EsDiferencia(h, f)) bancos++;
+                var difs = Enumerable.Range(1, h.UltimaFila).Count(f => LectorBancosFormatoNuevo.EsDiferencia(h, f));
+                bancos += difs > 0 ? difs : (Meses.TryParse(h.Nombre, out _) ? 0 : 1); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Revisión 2 de Codex, hallazgo 1: sin fila «Diferencia» la hoja igual vota por BANCOS (salvo que se llame como un mes, que es la firma de DEVENGAMIENTOS)
                 continue;
             }
             for (var f = 1; f <= h.UltimaFila; f++)
@@ -43,6 +43,7 @@ public static class DetectorTipo
 
         var evidencia = mejor.Key switch
         {
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Texto de la evidencia de la detección para el formato nuevo.
             TipoPlanilla.Bancos => $"{mejor.Value} cierres de asiento («SUMATORIA DEL ASIENTO» o «Total» + «Diferencia») en {libro.Hojas.Count} hojas.",
             TipoPlanilla.Varios => $"{mejor.Value} filas «TOTAL ASIENTO» / «TOTAL DEL ASIENTO».",
             _ => $"Hojas con nombre de mes y {mejor.Value} filas de cierre «TOTAL».",

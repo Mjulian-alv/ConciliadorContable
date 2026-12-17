@@ -87,7 +87,7 @@ static class ParserBancosFormatoNuevoTests
                 F("2.1", "A", 7), F(), F("2.2", "B", null, 7), F(null, "Por actualización valor cuota"),
                 F("3.1", "C", 3), F("3.2", "D", null, 3))).Single().Asientos;
             Afirmar.Igual(3, a.Count);
-            Afirmar.Igual(4, a[0].Lineas.Count); // el subtotal «Total» queda como una línea más del principal (sin cuenta: A1)
+            Afirmar.Igual(3, a[0].Lineas.Count); // el subtotal «Total» no es un movimiento (revisión 2, hallazgo 6)
             Afirmar.Igual(2, a[1].Lineas.Count); Afirmar.Igual(2, a[2].Lineas.Count);
         });
         test("Bancos nuevo (rev. 1, h.4): una tabla auxiliar con los títulos nuevos al pie de una hoja del formato viejo no cambia su lectura ni su detección", () =>
@@ -111,6 +111,37 @@ static class ParserBancosFormatoNuevoTests
                 Hojas = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif, F(), F("2.1", "A"), F("2.2", "B"))) };
             var r = Validador.Validar(libro);
             Afirmar.Igual(1, r.Alertas.Count(x => x.Codigo == "A8")); Afirmar.Igual(2, r.Alertas.Count(x => x.Codigo == "A17"));
+        });
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1,2,3,4 - Revisión 2 de Codex (hallazgos 1 a 6): un caso por hallazgo.
+        test("Bancos nuevo (rev. 2, h.1): una hoja con «Total» y sin «Diferencia» se lee con el lector nuevo y no se pierde", () =>
+        {
+            var h = Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total);
+            Afirmar.Igual(2, Leer("x.xlsx", h).Single().Asientos.Single().Lineas.Count);
+            Afirmar.Igual(TipoPlanilla.Bancos, DetectorTipo.Detectar(new LibroCrudo { Nombre = "x", HashExcel = "0", Hojas = new[] { h } }).Tipo!.Value);
+        });
+        test("Bancos nuevo (rev. 2, h.2): dos adicionales descuadrados que se compensan salen como dos asientos (y cada uno avisa su descuadre)", () =>
+        {
+            var libro = new LibroLeido { Tipo = TipoPlanilla.Bancos, Nombre = "x.xlsx", HashExcel = new string('0', 64),
+                Hojas = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif, F(),
+                    F("2.1", "A", 100), F("2.2", "B", null, 90), F(), F("3.1", "C", 90), F("3.2", "D", null, 100))) };
+            Afirmar.Igual(3, libro.Asientos.Count());
+            Afirmar.Igual(2, Validador.Validar(libro).Alertas.Count(x => x.Codigo == "A6"));
+        });
+        test("Bancos nuevo (rev. 2, h.3): una fecha completa con espacios («03/ 12/2026») no se toma como mes", () =>
+        {
+            Afirmar.Verdad(Meses.BuscarEnTitulo("MACRO 03/ 12/2026") is null, "fecha con espacios");
+            Afirmar.Igual(new Mes(2026, 9), Meses.BuscarEnTitulo("MACRO 03/ 12/2026 - 09-2026")!.Value);
+        });
+        test("Bancos nuevo (rev. 2, h.4): un rótulo «Este asiento no se registra» antes de un «Total» existente no excluye los movimientos", () =>
+        {
+            var a = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("Este asiento no se registra"), F("1.2", "Y", null, 10), Total, F("nota"), Dif)).Single().Asientos;
+            Afirmar.Igual(1, a.Count); Afirmar.Igual(EstadoAsiento.Registrable, a[0].Estado); Afirmar.Igual(2, a[0].Lineas.Count);
+        });
+        test("Bancos nuevo (rev. 2, h.5): un «MES» posterior con una tabla auxiliar de títulos nuevos no desplaza al lector viejo", () =>
+        {
+            var h = Hoja("BBVA", F("MES 05/2026"), F("ASIENTO 1"), F("Código", "Cuenta / concepto", "Debe", "Haber"), F("1.1", "X", 10), F("1.2", "Y", null, 10), F(),
+                F("MES 06/2026"), F(), Titulos, F("9.9", "Aux", 1), F("", "Diferencia informativa", "", 0));
+            Afirmar.Igual(2, Leer("x.xlsx", h).Single().Asientos.Single(a => a.Mes == new Mes(2026, 5)).Lineas.Count);
         });
         test("Bancos nuevo: el detector lo reconoce como BANCOS y no como DEVENGAMIENTOS, y el formato viejo sigue andando", () =>
         {

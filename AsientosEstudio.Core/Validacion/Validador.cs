@@ -103,7 +103,7 @@ public static class Validador
                 "Se ignora: una fila sin código y sin nombre no es un movimiento. Conviene borrarla del Excel.", a, s, resolucion: ResolucionAlerta.Ignorada,
                 detalle: $"Debe {Importe(s.Debe)} · Haber {Importe(s.Haber)}"));
 
-        locales.AddRange(AlertasSinImporte(a));
+        locales.AddRange(AlertasSinImporte(a)); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - A17 de las filas sin importe de un asiento que sí se registra.
 
         var efectivas = a.Lineas.Where(l => !l.FilaSuelta).ToList();
         var codigos = new string[efectivas.Count];

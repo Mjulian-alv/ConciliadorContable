@@ -66,7 +66,9 @@ public static class Meses
 
     // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 2 - «NBSF 09-2026», «BNA CC 09 2026», «MACRO FACE 09.2026», «SANTANDER - 09- 2026»: el mes «mm sep aaaa» dentro de un título.
     // No se toma el que forma parte de una fecha «dd/mm/aaaa»: el título de MACRO trae «03/12/2026 12:08 … (05/10/2026 12:29)» y el mes de verdad es el del nombre del archivo, «09-2026».
-    private static readonly Regex EnTitulo = new(@"(?<![0-9][/.\-])(?<![0-9])([0-9]{1,2})\s*[-./ ]\s*([0-9]{4})(?![0-9])", RegexOptions.Compiled);
+    // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 2 - Revisión 2 de Codex, hallazgo 3: «/» y «.» pegados a un número, con o sin espacios, forman una fecha completa («03/ 12/2026»); el guion solo si va pegado
+    // («03-12-2026»), porque «NBSF 1 - 09-2026» es un título con mes (revisión 1, hallazgo 5).
+    private static readonly Regex EnTitulo = new(@"(?<![0-9]\s*[/.]\s*)(?<![0-9][\-])(?<![0-9])([0-9]{1,2})\s*[-./ ]\s*([0-9]{4})(?![0-9])", RegexOptions.Compiled);
 
     /// <summary>El mes que nombra un título («NBSF 09-2026»), o null si no hay. Ignora las fechas completas.</summary>
     public static Mes? BuscarEnTitulo(string? titulo)
