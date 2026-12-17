@@ -17,7 +17,7 @@ Console.WriteLine("Cultura de la prueba: " + CultureInfo.CurrentCulture.Name);
 TextoTests.Run(Test);
 LectorLibroTests.Run(Test);
 ParserBancosTests.Run(Test);
-ParserBancosFormatoNuevoTests.Run(Test); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1,2,3,4
+ParserBancosFormatoNuevoTests.Run(Test); // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1,2,3,4 - BANCOS formato nuevo
 ParserDevengamientosTests.Run(Test); // Fecha: 12/11/2026 - TAREA: 00180 - Linea: 2
 ParserVariosTests.Run(Test); // Fecha: 12/11/2026 - TAREA: 00180 - Linea: 3
 CentavoTests.Run(Test); // Fecha: 13/11/2026 - TAREA: 00180 - Linea: 5

@@ -428,6 +428,7 @@ static class MuestrasTests
             foreach (var h in new[] { "BBVA", "COMAFI", "MACRO" })
                 Afirmar.Igual(2, libro.Hojas.Single(x => x.Nombre == h).Asientos.Count(a => a.Estado == EstadoAsiento.Registrable), h);
         });
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4,5 - A17 (líneas sin importe) y balance de los 18 asientos del Excel real.
         test("BANCOS 09-2026 (formato nuevo): sin alertas bloqueantes, 2 líneas sin importe (A17: BNA CA y BNA CC) y Debe y Haber iguales al centavo", () =>
         {
             var crudo = LectorLibro.Leer(Path.Combine(Carpeta(), "ASIENTOS BANCOS 09-2026.xlsx"));

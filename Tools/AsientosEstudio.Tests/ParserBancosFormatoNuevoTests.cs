@@ -69,6 +69,49 @@ static class ParserBancosFormatoNuevoTests
             Afirmar.Igual(Severidad.Informativa, alerta.Severidad); Afirmar.Igual(4, alerta.Fila!.Value);
             Afirmar.Verdad(!r.Alertas.Any(x => x.BloqueaGeneracion), "no bloquea");
         });
+
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1,2,3,4 - Revisión 1 de Codex (hallazgos 1 a 7): un caso por hallazgo.
+        test("Bancos nuevo (rev. 1, h.1): una línea con cuenta «Diferencia de cambio» es un movimiento y no el cierre", () =>
+        {
+            var a = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("5.1", "Diferencia de cambio", 5), F("1.2", "Y", null, 15), Total, Dif)).Single().Asientos.Single();
+            Afirmar.Igual(3, a.Lineas.Count);
+        });
+        test("Bancos nuevo (rev. 1, h.2): una nota «Las transferencias pendientes…» antes del total no corta el asiento", () =>
+        {
+            var a = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("Las transferencias pendientes se conciliaron"), F("1.2", "Y", null, 10), Total, Dif)).Single().Asientos;
+            Afirmar.Igual(1, a.Count); Afirmar.Igual(EstadoAsiento.Registrable, a[0].Estado); Afirmar.Igual(2, a[0].Lineas.Count);
+        });
+        test("Bancos nuevo (rev. 1, h.3): un subtotal «Total» no parte el principal; una fila vacía entre el Debe y el Haber de un adicional no lo parte; una nota entre dos adicionales los separa", () =>
+        {
+            var a = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 4), F(null, "Total", 4, 0), F("1.3", "Z", 6), F("1.2", "Y", null, 10), Total, Dif, F(),
+                F("2.1", "A", 7), F(), F("2.2", "B", null, 7), F(null, "Por actualización valor cuota"),
+                F("3.1", "C", 3), F("3.2", "D", null, 3))).Single().Asientos;
+            Afirmar.Igual(3, a.Count);
+            Afirmar.Igual(4, a[0].Lineas.Count); // el subtotal «Total» queda como una línea más del principal (sin cuenta: A1)
+            Afirmar.Igual(2, a[1].Lineas.Count); Afirmar.Igual(2, a[2].Lineas.Count);
+        });
+        test("Bancos nuevo (rev. 1, h.4): una tabla auxiliar con los títulos nuevos al pie de una hoja del formato viejo no cambia su lectura ni su detección", () =>
+        {
+            var h = Hoja("BBVA", F("MES 05/2026"), F("ASIENTO 1"), F("Código", "Cuenta / concepto", "Debe", "Haber"), F("1.1", "X", 10), F("1.2", "Y", null, 10), F(null, "SUMATORIA DEL ASIENTO", 10, 10), F(),
+                Titulos, F("9.9", "Aux", 1), F("", "Diferencia (Haber - Debe)", "", 0));
+            Afirmar.Igual("05-2026-BBVA", Leer("x.xlsx", h).Single().Asientos.Single().Concepto);
+            Afirmar.Igual(TipoPlanilla.Bancos, DetectorTipo.Detectar(new LibroCrudo { Nombre = "x", HashExcel = "0", Hojas = new[] { h } }).Tipo!.Value);
+            var dev = Hoja("05-2026", F("ASIENTO X"), F("Cuenta", "Descripción", "Debe", "Haber"), F("1.1", "Diferencia de cambio", 5), F("1.2", "Y", null, 5), F(null, "TOTAL", 5, 5));
+            Afirmar.Igual(TipoPlanilla.Devengamientos, DetectorTipo.Detectar(new LibroCrudo { Nombre = "x", HashExcel = "0", Hojas = new[] { dev } }).Tipo!.Value);
+        });
+        test("Bancos nuevo (rev. 1, h.5 y 6): «NBSF 1 - 09-2026» se lee como septiembre; con dígitos Unicode no se rompe la carga", () =>
+        {
+            Afirmar.Igual(new Mes(2026, 9), Meses.BuscarEnTitulo("NBSF 1 - 09-2026")!.Value);
+            Afirmar.Verdad(Meses.BuscarEnTitulo("NBSF \u0660\u0669-2026") is null, "dígitos Unicode no son un mes");
+            Afirmar.Verdad(Meses.BuscarEnTitulo("Consolidado del 03/12/2026") is null, "una fecha completa no es un mes");
+        });
+        test("Bancos nuevo (rev. 1, h.7): un adicional con todas las cuentas sin importe se omite (A8) y avisa cada fila (A17)", () =>
+        {
+            var libro = new LibroLeido { Tipo = TipoPlanilla.Bancos, Nombre = "x.xlsx", HashExcel = new string('0', 64),
+                Hojas = Leer("x.xlsx", Hoja("H", F("H 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif, F(), F("2.1", "A"), F("2.2", "B"))) };
+            var r = Validador.Validar(libro);
+            Afirmar.Igual(1, r.Alertas.Count(x => x.Codigo == "A8")); Afirmar.Igual(2, r.Alertas.Count(x => x.Codigo == "A17"));
+        });
         test("Bancos nuevo: el detector lo reconoce como BANCOS y no como DEVENGAMIENTOS, y el formato viejo sigue andando", () =>
         {
             var nuevo = new LibroCrudo { Nombre = "x.xlsx", HashExcel = "0", Hojas = new[] {

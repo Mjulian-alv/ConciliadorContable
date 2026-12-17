@@ -14,12 +14,14 @@ public static class DetectorTipo
         foreach (var h in libro.Hojas)
         {
             if (Meses.TryParse(h.Nombre, out _) && h.Nombre.Trim().Length <= 8) devengamientos++; // una hoja por mes, nombrada «MM-AAAA»
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Revisión 1 de Codex, hallazgo 4: FilaTitulos ya exige el cierre «Diferencia» (y descarta las hojas con «SUMATORIA DEL ASIENTO»),
+            // así que una hoja de otro tipo no vota por BANCOS solo por traer esos títulos.
             // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1 - Formato nuevo de BANCOS: su cierre es «Total» + «Diferencia (Haber - Debe)». El «Total» a secas lo usa DEVENGAMIENTOS, así que en estas hojas
             // no se cuenta como tal: se cuenta la fila «Diferencia», que es propia de este formato.
             if (LectorBancosFormatoNuevo.FilaTitulos(h) > 0)
             {
                 for (var f = 1; f <= h.UltimaFila; f++)
-                    if (Texto.Normalizar(h.Texto(f, 2)).StartsWith("DIFERENCIA", StringComparison.Ordinal)) bancos++;
+                    if (LectorBancosFormatoNuevo.EsDiferencia(h, f)) bancos++;
                 continue;
             }
             for (var f = 1; f <= h.UltimaFila; f++)

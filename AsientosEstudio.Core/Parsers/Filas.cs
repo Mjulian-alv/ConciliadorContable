@@ -75,7 +75,7 @@ internal sealed class BorradorAsiento
         return new AsientoLeido
         {
             Hoja = hoja, Mes = _mes, NumeroOrigen = _numero, Titulo = _titulo, Concepto = _concepto,
-            Estado = estado, FilaEncabezado = _filaEncabezado, Lineas = Lineas, LineasSinImporte = SinImporte,
+            Estado = estado, FilaEncabezado = _filaEncabezado, Lineas = Lineas, LineasSinImporte = SinImporte, // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - Las filas sin importe viajan con el asiento hasta el validador (A17).
         };
     }
 }
