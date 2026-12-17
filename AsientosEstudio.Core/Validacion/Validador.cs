@@ -102,6 +102,11 @@ public static class Validador
                 "Se ignora: una fila sin código y sin nombre no es un movimiento. Conviene borrarla del Excel.", a, s, resolucion: ResolucionAlerta.Ignorada,
                 detalle: $"Debe {Importe(s.Debe)} · Haber {Importe(s.Haber)}"));
 
+        // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - A17: línea con cuenta y sin importe en Debe ni Haber. El parser la dejó afuera del asiento; se avisa para que Contable sepa que no salió.
+        foreach (var s in a.LineasSinImporte)
+            locales.Add(Nueva("A17", Severidad.Informativa, "Línea sin importe omitida", "La línea tiene cuenta pero Debe y Haber están vacíos.",
+                "No sale en el TXT. Si debía tener importe, cargalo en el Excel y volvé a cargarlo.", a, s));
+
         var efectivas = a.Lineas.Where(l => !l.FilaSuelta).ToList();
         var codigos = new string[efectivas.Count];
 

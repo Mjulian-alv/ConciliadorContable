@@ -63,6 +63,9 @@ internal sealed class BorradorAsiento
 
     public List<LineaLeida> Lineas { get; } = new();
 
+    // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - Las líneas con cuenta y sin importe se omiten del asiento, pero se conservan para avisarlas (A17).
+    public List<LineaLeida> SinImporte { get; } = new();
+
     public AsientoLeido Construir(string hoja)
     {
         // Un asiento con sus líneas todas en cero, o sin líneas, no se registra (A8). Un «no se registra» explícito manda sobre eso.
@@ -72,7 +75,7 @@ internal sealed class BorradorAsiento
         return new AsientoLeido
         {
             Hoja = hoja, Mes = _mes, NumeroOrigen = _numero, Titulo = _titulo, Concepto = _concepto,
-            Estado = estado, FilaEncabezado = _filaEncabezado, Lineas = Lineas,
+            Estado = estado, FilaEncabezado = _filaEncabezado, Lineas = Lineas, LineasSinImporte = SinImporte,
         };
     }
 }

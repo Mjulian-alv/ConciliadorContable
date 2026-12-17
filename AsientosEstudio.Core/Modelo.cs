@@ -71,6 +71,9 @@ public sealed class AsientoLeido
     public int FilaEncabezado { get; init; }
     public IReadOnlyList<LineaLeida> Lineas { get; init; } = Array.Empty<LineaLeida>();
 
+    // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 4 - Líneas con cuenta y sin importe en Debe ni Haber (formato nuevo de BANCOS): no entran al asiento y el validador las avisa (A17).
+    public IReadOnlyList<LineaLeida> LineasSinImporte { get; init; } = Array.Empty<LineaLeida>();
+
     public decimal TotalDebe => Lineas.Sum(l => l.Debe);
     public decimal TotalHaber => Lineas.Sum(l => l.Haber);
 }

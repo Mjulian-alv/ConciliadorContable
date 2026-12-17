@@ -44,6 +44,7 @@ Orden de salida: por mes, luego por hoja (en el orden del Excel), luego por orde
 | Tipo | Estructura | Concepto del TXT |
 |---|---|---|
 | **BANCOS** | Una hoja por banco. Marcador `MES mm/aaaa`, encabezado `ASIENTO n`, cierre `SUMATORIA DEL ASIENTO`. Los `INFORMATIVO — NO SE REGISTRA` se excluyen | `MM-AAAA-NOMBRE DE LA HOJA` |
+| **BANCOS** (formato nuevo, TAREA 00300) | Una hoja por banco con **un solo asiento** sin `ASIENTO n`: título en A1 con el mes (`NBSF 09-2026`, `BNA CC 09 2026`, `MACRO FACE 09.2026`; una fecha `dd/mm/aaaa` no cuenta y, si el título no trae mes, se usa el del nombre del archivo), títulos `Cuenta / Descripción / Debe / Haber`, cierre `Total` + `Diferencia (Haber - Debe)`. Debajo del total, cada bloque de líneas sin encabezado es **un asiento más** (numerados a continuación). Desde `Las transferencias hacia otros bancos…` / `Este asiento no se registra` hasta el final de la hoja no se registra (A10). Una línea con cuenta y sin Debe ni Haber se omite (A17). Conviven los dos formatos: se reconoce cuál es hoja por hoja | `MM-AAAA-NOMBRE DE LA HOJA` |
 | **DEVENGAMIENTOS** | Una hoja por mes (`MM-AAAA`). Cada asiento con una línea de texto de encabezado y cierre `TOTAL` | El texto del encabezado |
 | **VARIOS** | Hojas por circuito, varios meses por hoja (`05-2026` o `MAYO 2026`). Notas debajo de un asiento y columnas F a N se ignoran; se excluye el bloque del ejercicio anterior | El texto del encabezado, sin el prefijo `ASIENTO n — ` |
 
@@ -71,6 +72,7 @@ Severidades: **Bloqueante** (impide generar hasta corregir el Excel o, si admite
 | A14 | Cuenta inexistente en el plan | — | **Fuera de alcance**: no se valida contra ningún plan de cuentas |
 | A15 | Código repetido con nombres distintos | Informativa | Es normal; solo se muestra en el detalle |
 | A16 | Archivo ya generado | Aviso en el resumen | Mismo Excel (hash) y mismos parámetros: pide confirmar antes de duplicar |
+| A17 | Línea sin importe omitida | Informativa | Formato nuevo de BANCOS: la línea tiene cuenta y Debe y Haber vacíos (p. ej. «IMP A LOS DEB Y CRED NO COMP» sin importe). No sale en el TXT. Un `0` explícito sí es una línea |
 | M1 | Asiento sin mes | Bloqueante, **no aceptable** | Sin mes no hay fecha para el TXT |
 
 Validaciones globales antes de entregar el archivo: total Debe y Haber explicados por sus alertas, 11 columnas por línea, fechas válidas (último día real del mes, con febrero bisiesto) y numeración correlativa.

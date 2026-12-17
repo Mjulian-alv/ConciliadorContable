@@ -1,0 +1,84 @@
+// Fecha: 17/12/2026 - TAREA: 00300 - Linea: 1,2,3,4 - BANCOS en el formato nuevo de Contable (una hoja por banco, «Total» + «Diferencia», sin «ASIENTO n») con planillas armadas en el test.
+using AsientosEstudio.Core;
+
+static class ParserBancosFormatoNuevoTests
+{
+    static object?[] F(params object?[] c) => c;
+    static readonly object?[] Titulos = F("Cuenta", "Descripción", "Debe", "Haber");
+    static readonly object?[] Total = F("", "Total", 10, 10);
+    static readonly object?[] Dif = F("", "Diferencia (Haber - Debe)", "", 0);
+
+    static IReadOnlyList<HojaLeida> Leer(string libro, params HojaCruda[] hojas) =>
+        new ParserBancos().Leer(new LibroCrudo { Nombre = libro, HashExcel = new string('0', 64), Hojas = hojas });
+
+    static HojaCruda Hoja(string nombre, params object?[][] filas) => ParserBancosTests.Hoja(nombre, filas);
+
+    public static void Run(Action<string, Action> test)
+    {
+        test("Bancos nuevo: un asiento por hoja, mes del título, concepto «MM-AAAA-HOJA» y las líneas con su fila", () =>
+        {
+            var a = Leer("x.xlsx", Hoja("NBSF", F("NBSF 09-2026"), Titulos,
+                F("4.01.06.006", "COMISIONES", 10, 0), F("1.01.01.005", "NBSF", null, 10), Total, Dif)).Single().Asientos.Single();
+            Afirmar.Igual(new Mes(2026, 9), a.Mes!.Value); Afirmar.Igual("09-2026-NBSF", a.Concepto); Afirmar.Igual(EstadoAsiento.Registrable, a.Estado);
+            Afirmar.Igual(2, a.Lineas.Count); Afirmar.Igual(3, a.Lineas[0].Fila); Afirmar.Igual("4.01.06.006", a.Lineas[0].Codigo); Afirmar.Igual(10m, a.Lineas[1].Haber);
+            Afirmar.Igual(2, a.FilaEncabezado);
+        });
+        test("Bancos nuevo: el mes se lee de los cuatro formatos de título y no de las fechas completas", () =>
+        {
+            foreach (var t in new[] { "BNA CC 09 2026", "MACRO FACE 09.2026", "SANTANDER - 09- 2026", "Asiento - Consolidado Bancario - 03/12/2026 12:08 - MACRO 09-2026.xlsx (05/10/2026 12:29)" })
+            {
+                var a = Leer("x.xlsx", Hoja("H", F(t), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif)).Single().Asientos.Single();
+                Afirmar.Igual(new Mes(2026, 9), a.Mes!.Value, t);
+            }
+        });
+        test("Bancos nuevo: sin mes en el título se usa el del nombre del archivo; sin ninguno queda sin mes (M1)", () =>
+        {
+            var h = Hoja("H", F("Consolidado del 03/12/2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif);
+            Afirmar.Igual(new Mes(2026, 9), Leer("ASIENTOS BANCOS 09-2026.xlsx", h).Single().Asientos.Single().Mes!.Value);
+            Afirmar.Verdad(Leer("bancos.xlsx", h).Single().Asientos.Single().Mes is null, "sin mes en ningún lado");
+        });
+        test("Bancos nuevo: lo que hay debajo del total, sin encabezado, es un asiento propio y la nota suelta se ignora", () =>
+        {
+            var asientos = Leer("x.xlsx", Hoja("BBVA", F("BBVA 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif, F(),
+                F("4.01.06.010", "Gastos", 7), F("2.01.06.016", "a Deuda Plan Ahorro (P)", null, 7), F(null, "Por actualización valor cuota"), F(),
+                F("2.2", "Otro", 3), F("2.3", "Contra", null, 3))).Single().Asientos;
+            Afirmar.Igual(3, asientos.Count);
+            Afirmar.Igual("1", asientos[0].NumeroOrigen); Afirmar.Igual("2", asientos[1].NumeroOrigen); Afirmar.Igual("3", asientos[2].NumeroOrigen);
+            Afirmar.Igual(2, asientos[1].Lineas.Count); Afirmar.Igual(8, asientos[1].FilaEncabezado); Afirmar.Igual("09-2026-BBVA", asientos[1].Concepto);
+            Afirmar.Igual(2, asientos[2].Lineas.Count);
+            Afirmar.Verdad(asientos.All(a => a.Estado == EstadoAsiento.Registrable), "los tres se registran");
+            Afirmar.Igual(3, asientos.Select(a => new ClaveAsiento(a.Hoja, a.FilaEncabezado)).Distinct().Count());
+        });
+        test("Bancos nuevo: «Las transferencias…» / «Este asiento no se registra» hasta el final de la hoja no se registra (A10)", () =>
+        {
+            var asientos = Leer("x.xlsx", Hoja("GALICIA", F("GALICIA 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif, F(),
+                F("Las transferencias hacia otros bancos se registran en el Banco receptor."), F("Este asiento no se registra"),
+                F(null, "BANCO BBVA CC 1064/9", 5), F(null, "GALICIA", null, 5))).Single().Asientos;
+            Afirmar.Igual(2, asientos.Count);
+            Afirmar.Igual(EstadoAsiento.Registrable, asientos[0].Estado); Afirmar.Igual(EstadoAsiento.NoSeRegistra, asientos[1].Estado);
+            Afirmar.Igual(2, asientos[1].Lineas.Count);
+        });
+        test("Bancos nuevo: una línea con cuenta y sin Debe ni Haber se omite y se avisa (A17); un 0 explícito sigue siendo línea", () =>
+        {
+            var libro = new LibroLeido { Tipo = TipoPlanilla.Bancos, Nombre = "x.xlsx", HashExcel = new string('0', 64),
+                Hojas = Leer("x.xlsx", Hoja("BNA CA", F("BNA 09-2026"), Titulos, F("1.1", "X", 10, 0), F("4.01.16.010", "IMP A LOS DEB Y CRED NO COMP"), F("1.2", "Y", null, 10), Total, Dif)) };
+            var a = libro.Asientos.Single();
+            Afirmar.Igual(2, a.Lineas.Count); Afirmar.Igual(1, a.LineasSinImporte.Count); Afirmar.Igual(4, a.LineasSinImporte[0].Fila);
+            var r = Validador.Validar(libro);
+            var alerta = r.Alertas.Single(x => x.Codigo == "A17");
+            Afirmar.Igual(Severidad.Informativa, alerta.Severidad); Afirmar.Igual(4, alerta.Fila!.Value);
+            Afirmar.Verdad(!r.Alertas.Any(x => x.BloqueaGeneracion), "no bloquea");
+        });
+        test("Bancos nuevo: el detector lo reconoce como BANCOS y no como DEVENGAMIENTOS, y el formato viejo sigue andando", () =>
+        {
+            var nuevo = new LibroCrudo { Nombre = "x.xlsx", HashExcel = "0", Hojas = new[] {
+                Hoja("A", F("A 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif),
+                Hoja("B", F("B 09-2026"), Titulos, F("1.1", "X", 10), F("1.2", "Y", null, 10), Total, Dif) } };
+            Afirmar.Igual(TipoPlanilla.Bancos, DetectorTipo.Detectar(nuevo).Tipo!.Value);
+            var viejo = new LibroCrudo { Nombre = "y.xlsx", HashExcel = "0", Hojas = new[] {
+                Hoja("A", F("MES 05/2026"), F("ASIENTO 1"), F("Código", "Cuenta / concepto", "Debe", "Haber"), F("1.1", "X", 10), F("1.2", "Y", null, 10), F(null, "SUMATORIA DEL ASIENTO", 10, 10)) } };
+            Afirmar.Igual(TipoPlanilla.Bancos, DetectorTipo.Detectar(viejo).Tipo!.Value);
+            Afirmar.Igual("05-2026-A", Leer("y.xlsx", viejo.Hojas[0]).Single().Asientos.Single().Concepto);
+        });
+    }
+}
