@@ -96,6 +96,11 @@ static class MuestrasTests
             Afirmar.Igual("0001", lineas[0].Split('\t')[1]); Afirmar.Igual("0018", lineas[^1].Split('\t')[1]);
             Afirmar.Verdad(lineas[0].Split('\t')[5] == "09-2026-NBSF" && lineas.Any(l => l.EndsWith("09-2026-MACRO FACE" + new string('\t', 5))), "conceptos MM-AAAA-HOJA");
             Afirmar.Verdad(!lineas.Any(l => l.Split('\t')[2].Length == 0), "ninguna línea sin cuenta");
+            // Fecha: 17/12/2026 - TAREA: 00300 - Linea: 3 - Cada asiento adicional (BBVA, MACRO, COMAFI) tiene su propio número, distinto del principal de su banco.
+            var porConcepto = lineas.Select(l => l.Split('\t')).GroupBy(c => c[5]).ToDictionary(g => g.Key, g => g.Select(c => c[1]).Distinct().ToList());
+            foreach (var kv in porConcepto) Console.WriteLine($"   {kv.Key}: asientos {string.Join(", ", kv.Value)}");
+            foreach (var banco in new[] { "BBVA", "MACRO", "COMAFI" }) Afirmar.Igual(2, porConcepto["09-2026-" + banco].Count, banco);
+            Afirmar.Igual(18, porConcepto.Values.SelectMany(x => x).Distinct().Count());
         });
         test("Sesión real VARIOS: el nombre dice 05 a 08, septiembre aparece como A9 y al elegir solo 05–08 salen 93 asientos y 581 líneas", () =>
         {
