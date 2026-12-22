@@ -234,6 +234,55 @@ static class ConceptosValidacionTests
                 Check(HistMov(mA.Id, "CuentaFinal").Count == antes + 1, "El trigger nuevo audita CuentaFinal");
                 Check(cn.QuerySingle<int>("SELECT COUNT(*) FROM sys.triggers WHERE name=N'TR_ConceptosEstandar_Historial'") == 1, "El trigger de conceptos sigue creado y no se duplica");
             });
+
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 4 - Un archivo y cuentas propios prueban que el catálogo por centro no multiplica filas ni altera los importes.
+            test("Extracto: la cuenta por centro de costo aporta un solo nombre y conserva todos los movimientos", () =>
+            {
+                const string cuentaMultiple = "T323-MULTI", cuentaUnica = "T323-UNICA", cuentaAusente = "T323-AUSENTE";
+                const string descripcionGeneral = "Cuenta sin centro de costo", descripcionUnica = "Cuenta de un solo centro";
+                // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 5 - Las fechas desordenadas permiten distinguir el orden del extracto de un orden por fecha.
+                var filas = new[]
+                {
+                    (Fecha: d2, Concepto: "Item múltiple", Monto: 125m, Cuenta: cuentaMultiple),
+                    (Fecha: d1, Concepto: "Item ausente", Monto: -40m, Cuenta: cuentaAusente),
+                    (Fecha: d2, Concepto: "Item sin cuenta", Monto: 15m, Cuenta: ""),
+                    (Fecha: d1, Concepto: "Item único", Monto: -30m, Cuenta: cuentaUnica)
+                };
+                using var extracto = Extracto(filas.Select(f => (f.Fecha, f.Concepto, f.Monto)).ToArray());
+                var importados = ImportacionService.ImportarArchivo(extracto, "orden-y-cuentas-00323.xlsx", perfil);
+
+                // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 4 - Insertar el nombre general después de los centros distingue la prioridad del mero orden por Id.
+                using (var tx = cn.BeginTransaction())
+                {
+                    cn.Execute(@"INSERT bancos.CuentasContables(Cuenta,Descripcion,CentroCosto)
+                        VALUES(@Cuenta,N'Cuenta de ventas',N'VENTAS'),(@Cuenta,N'Cuenta de compras',N'COMPRAS')",
+                        new { Cuenta = cuentaMultiple }, tx);
+                    cn.Execute(@"INSERT bancos.CuentasContables(Cuenta,Descripcion,CentroCosto)
+                        VALUES(@Multiple,@General,N''),(@Unica,@DescripcionUnica,N'VENTAS')",
+                        new { Multiple = cuentaMultiple, General = descripcionGeneral, Unica = cuentaUnica, DescripcionUnica = descripcionUnica }, tx);
+                    cn.Execute("UPDATE bancos.MovimientosArchivo SET CuentaFinal=@Cuenta WHERE Id=@Id",
+                        importados.Zip(filas, (m, f) => new { m.Id, f.Cuenta }), tx);
+                    tx.Commit();
+                }
+
+                var leidos = MovimientoStorage.ObtenerPorArchivo(importados[0].IdArchivo);
+                Check(leidos.Count == filas.Length && leidos.Count(m => m.CuentaFinal == cuentaMultiple) == 1,
+                    "La cuenta con varios centros debe devolver un solo movimiento");
+                Check(leidos.Single(m => m.CuentaFinal == cuentaMultiple).NombreCuenta == descripcionGeneral,
+                    "Debe preferirse la descripción sin centro aunque tenga un Id mayor");
+                Check(leidos.Single(m => m.CuentaFinal == cuentaUnica).NombreCuenta == descripcionUnica,
+                    "La descripción de la cuenta con una sola coincidencia se conserva");
+                Check(string.IsNullOrEmpty(leidos.Single(m => m.CuentaFinal == cuentaAusente).NombreCuenta)
+                    && string.IsNullOrEmpty(leidos.Single(m => m.CuentaFinal == "").NombreCuenta),
+                    "Una cuenta ausente o vacía conserva el movimiento sin nombre");
+                Check(leidos.Sum(m => m.Debitos) == importados.Sum(m => m.Debitos)
+                    && leidos.Sum(m => m.Creditos) == importados.Sum(m => m.Creditos),
+                    "Los totales de débitos y créditos deben coincidir con lo importado");
+                // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 5 - La lectura debe respetar tanto los Id como la secuencia original del extracto.
+                Check(leidos.Select(m => m.Id).SequenceEqual(importados.Select(m => m.Id).OrderBy(id => id))
+                    && leidos.Select(m => m.ConceptoOriginal).SequenceEqual(filas.Select(f => f.Concepto)),
+                    "El archivo debe leerse por Id y en el orden del extracto");
+            });
         }
         finally
         {

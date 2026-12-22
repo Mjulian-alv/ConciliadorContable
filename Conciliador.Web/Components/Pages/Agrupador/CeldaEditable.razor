@@ -1,0 +1,37 @@
+@* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: sólo se recrea el input que necesita mostrar el valor vigente después de guardar. *@
+<input @key="revisionInput" class="@Clase" aria-label="@Etiqueta" list="@Lista" value="@valorVigente"
+       disabled="@Deshabilitado" @onchange="Cambiar" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true" />
+
+@code {
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 2: el callback devuelve el valor confirmado y el guardado en curso sólo afecta a esta celda.
+    [Parameter, EditorRequired] public string Etiqueta { get; set; } = "";
+    [Parameter] public string? Clase { get; set; }
+    [Parameter] public string? Lista { get; set; }
+    [Parameter] public string? Valor { get; set; }
+    [Parameter] public bool Deshabilitado { get; set; }
+    [Parameter, EditorRequired] public Func<string, Task<string>> Guardar { get; set; } = default!;
+
+    string valorVigente = "";
+    int revisionInput;
+    bool guardando;
+
+    protected override void OnParametersSet() => valorVigente = Valor ?? "";
+
+    async Task Cambiar(ChangeEventArgs e)
+    {
+        var escrito = e.Value?.ToString() ?? "";
+        if (guardando || Deshabilitado)
+        {
+            if (escrito != valorVigente) revisionInput++;
+            return;
+        }
+
+        guardando = true;
+        try
+        {
+            valorVigente = await Guardar(escrito);
+            if (escrito != valorVigente) revisionInput++;
+        }
+        finally { guardando = false; }
+    }
+}

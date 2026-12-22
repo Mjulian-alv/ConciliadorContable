@@ -39,7 +39,8 @@
     @* Fecha: 26/10/2026 - TAREA: 00135 - Linea: 3 - Blindaje del archivo en trabajo (cierre de homologación): con el archivo blindado sólo se concilia. *@
     @if(ArchivoEnTrabajo!=null)
     {
-        <div class="actions">@if(Blindado){<span class="badge ok">Archivo blindado@(ArchivoEnTrabajo.BlindadoFecha.HasValue?" · "+ArchivoEnTrabajo.BlindadoFecha.Value.ToString("dd/MM/yyyy"):"")@(string.IsNullOrEmpty(ArchivoEnTrabajo.BlindadoPor)?"":" · "+ArchivoEnTrabajo.BlindadoPor)</span>
+        @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: al iniciar acciones del archivo deja de mostrarse el error de la celda. *@
+        <div class="actions" @onclick="LimpiarErrorCelda">@if(Blindado){<span class="badge ok">Archivo blindado@(ArchivoEnTrabajo.BlindadoFecha.HasValue?" · "+ArchivoEnTrabajo.BlindadoFecha.Value.ToString("dd/MM/yyyy"):"")@(string.IsNullOrEmpty(ArchivoEnTrabajo.BlindadoPor)?"":" · "+ArchivoEnTrabajo.BlindadoPor)</span>
                 <button @onclick="()=>dialogo=Dialogo.Desblindar" disabled="@(importando||ocupado)">Desblindar…</button>}
             else{<span class="badge warn">Archivo sin blindar</span><button class="primary" @onclick="Blindar" disabled="@(importando||ocupado)">Blindar archivo</button>}
             </div>
@@ -55,9 +56,11 @@ else
     <section class="panel">
         <div class="stats"><div>Registros leídos<strong>@Movs.Count.ToString("N0",ar)</strong></div><div>Homologados<strong>@homologados.ToString("N0",ar)</strong></div><div>Pendientes<strong>@(Movs.Count-homologados)</strong></div>
             <div>Débitos<strong>@FormatoImporte.Absoluto(sumaDebitos)</strong></div><div>Créditos<strong>@FormatoImporte.Absoluto(sumaCreditos)</strong></div><div>Diferencia (C − D)<strong>@FormatoImporte.Diferencia(sumaCreditos-sumaDebitos)</strong></div></div>
-        <div class="actions"><button class="primary" @onclick="AbrirHomologar" disabled="@(actual==null||ocupado||Blindado)">Homologar fila seleccionada…</button><button @onclick="()=>dialogo=Dialogo.Pendientes" disabled="@(ocupado||Blindado)">Pendientes agrupados…</button>
+        @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: las acciones de la barra limpian el aviso anterior al activarse. *@
+        <div class="actions" @onclick="LimpiarErrorCelda"><button class="primary" @onclick="AbrirHomologar" disabled="@(actual==null||ocupado||Blindado)">Homologar fila seleccionada…</button><button @onclick="()=>dialogo=Dialogo.Pendientes" disabled="@(ocupado||Blindado)">Pendientes agrupados…</button>
             @* Fecha: 26/10/2026 - TAREA: 00135 - Linea: 2 - Historial de cambios del movimiento seleccionado. *@
             <button @onclick="()=>dialogo=Dialogo.Historial" disabled="@(actual==null||ocupado)">Historial del movimiento…</button>
+            @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - La exportación se habilita con el resultado completo del filtro de la grilla. *@
             <button @onclick="AbrirConsolidado" disabled="@ocupado">Exportar consolidado…</button><button @onclick="ExportarDetalle" disabled="@(ocupado||vista.Count==0)">Exportar detalle…</button>
             <span class="grow"></span><input class="search" placeholder="Filtrar movimientos…" aria-label="Filtrar movimientos" @bind="filtro" @bind:event="oninput" @bind:after="Recalcular" />
             <label class="check"><input type="checkbox" @bind="soloPendientes" @bind:after="Recalcular" /> Sólo pendientes</label>
@@ -67,6 +70,8 @@ else
             @* Fecha: 23/10/2026 - TAREA: 00125 - Linea: 4 - Marcar como conciliados lo seleccionado o, sin selección, todo lo visible (equivale a ProcesadorForm). *@
             @* Fecha: 26/10/2026 - TAREA: 00135 - Linea: 3 - Con el archivo blindado no se eliminan movimientos. *@
             @* Fecha: 05/11/2026 - TAREA: 00162 - Linea: 1 - Conciliar ya no exige el archivo blindado. *@
+            @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Los filtros de columna se pueden limpiar sin tocar el buscador ni los filtros rápidos. *@
+            @if(hayFiltrosColumnas){<button @onclick="QuitarFiltrosColumnas" disabled="@ocupado">Quitar filtros de columna</button>}
             <button @onclick="PedirMarcarConciliados" disabled="@(ocupado||IdsParaConciliar().Count==0)">Marcar conciliados (@IdsParaConciliar().Count)</button>
             <button @onclick="PedirEliminarSeleccion" disabled="@(ocupado||Blindado||SeleccionVisible().Count==0)">Eliminar seleccionados (@SeleccionVisible().Count)</button></div>
         @* Fecha: 05/11/2026 - TAREA: 00162 - Linea: 1 - Sin blindar ya no hay aviso: conciliar no lo necesita. Con blindaje, la homologación y la edición siguen bloqueadas. *@
@@ -74,32 +79,96 @@ else
         @* Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Aviso de lo apareado: no se puede modificar aunque la conciliación no esté cerrada. *@
         @if(Movs.Any(m=>m.Apareado)){<div class="notice" role="status">@Movs.Count(m=>m.Apareado).ToString("N0",ar) movimiento(s) del archivo están apareados en una conciliación y no se pueden modificar. Deshacé el par en esa conciliación si hay que cambiarlos.</div>}
         @* Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Revisión 1, hallazgo 8: estado previsto cuando todo lo que se ve está apareado (maqueta 01-procesador-apareado-vacio) *@
-        @if(vista.Count>0&&vista.All(m=>m.Apareado)){<div class="notice" role="status">Todos los movimientos visibles están apareados en una conciliación: no hay nada para editar acá. Quitá el filtro para ver los movimientos libres.</div>}
-        @if(vista.Count==0){<div class="empty"><p class="muted">Ningún movimiento coincide con el filtro.</p></div>}
-        else
-        {
-            <div class="table-wrap tall" style="max-height:620px"><table>
-                <thead><tr><th style="width:36px"><input type="checkbox" aria-label="Marcar los movimientos visibles" checked="@(vista.Count>0&&vista.All(m=>seleccion.Contains(m.Id)))" @onchange="e=>MarcarVisibles((bool)e.Value!)" /></th>
-                    <th><button class="th-sort" @onclick='()=>Ordenar("fecha")'>Fecha@(Flecha("fecha"))</button></th><th><button class="th-sort" @onclick='()=>Ordenar("concepto")'>Concepto original@(Flecha("concepto"))</button></th>
-                    <th><button class="th-sort" @onclick='()=>Ordenar("descripcion")'>Descripción@(Flecha("descripcion"))</button></th><th><button class="th-sort" @onclick='()=>Ordenar("estandar")'>Concepto estándar@(Flecha("estandar"))</button></th>
-                    <th class="numeric"><button class="th-sort" @onclick='()=>Ordenar("debitos")'>Débitos@(Flecha("debitos"))</button></th><th class="numeric"><button class="th-sort" @onclick='()=>Ordenar("creditos")'>Créditos@(Flecha("creditos"))</button></th>
-                    <th>Concepto final</th><th>Cuenta final</th><th>Conciliado</th><th>Apareado en</th></tr></thead>
-                <tbody><Virtualize Items="vista" Context="m" ItemSize="48">
-                    <tr class="@ClaseFila(m)" @onclick="()=>actual=m" @ondblclick="AbrirHomologar">
-                        <td><input type="checkbox" aria-label="Marcar movimiento" checked="@seleccion.Contains(m.Id)" @onchange="e=>Marcar(m.Id,(bool)e.Value!)" @onclick:stopPropagation="true" /></td>
-                        <td>@m.Fecha.ToString("dd/MM/yyyy")</td><td>@m.ConceptoOriginal</td><td>@m.DescripcionOriginal</td>
-                        @* Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia «Validar»: el concepto requiere validación y el movimiento no tiene cuenta final *@
-                        <td>@if(EsPendiente(m)){<span class="badge warn">Pendiente de homologar</span>}else{@m.ConceptoEstandar@if(EsAValidar(m)){<br /><span class="badge warn" title="El concepto requiere validación: la cuenta final se completa al cambiar el concepto en la conciliación externa.">Validar</span>}}</td>
-                        <td class="numeric @(FormatoImporte.EsCero(m.Debitos)?"cero":"")">@FormatoImporte.Absoluto(m.Debitos)</td><td class="numeric @(FormatoImporte.EsCero(m.Creditos)?"cero":"")">@FormatoImporte.Absoluto(m.Creditos)</td>
-                        <td><input class="celda" aria-label="Concepto final" value="@m.ConceptoFinal" disabled="@(m.Conciliado||Blindado||m.Apareado)" @onchange="e=>CambioConceptoFinal(m,e)" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true" /></td>
-                        <td><input class="celda corta" aria-label="Cuenta final" value="@m.CuentaFinal" disabled="@(m.Conciliado||Blindado||m.Apareado)" @onchange="e=>CambioCuentaFinal(m,e)" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true" /></td>
-                        <td>@if(m.Conciliado){<span class="badge ok">Conciliado@(m.ConciliadoFecha.HasValue?" "+m.ConciliadoFecha.Value.ToString("dd/MM/yyyy"):"")</span>}</td>
-                        @* Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Dónde está apareado el movimiento (interna o externa, sesión y estado); el detalle del bloqueo va en el título. *@
-                        <td>@if(m.Apareado){<span class="badge" title="@m.MensajeApareado">@m.ApareadoEn</span>}</td></tr>
-                </Virtualize></tbody>
-            </table></div>
-            <p class="note">@vista.Count.ToString("N0",ar) de @Movs.Count.ToString("N0",ar) filas. «Concepto final» y «Cuenta final» se editan en el lugar y se guardan al salir de la celda. Doble clic en una fila para homologarla. Un movimiento conciliado, o apareado en una conciliación, no se edita.</p>
-        }
+        @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - La grilla permanece montada con cero coincidencias para que los filtros sigan accesibles. *@
+        @if(vista.Count>0&&vista.All(f=>f.Movimiento.Apareado)){<div class="notice" role="status">Todos los movimientos visibles están apareados en una conciliación: no hay nada para editar acá. Quitá el filtro para ver los movimientos libres.</div>}
+        <div class="grilla-conc grilla-procesador">
+            <SfGrid @key="Work.ArchivoId" @ref="grid" TValue="FilaProcesador" DataSource="filas" Height="620px"
+                    RowHeight="48" EnableVirtualization="true" AllowSelection="false" AllowSorting="true" AllowMultiSorting="false" AllowFiltering="true">
+                <GridFilterSettings Type="FilterType.Excel" />
+                <GridSortSettings AllowUnsort="false"><GridSortColumns><GridSortColumn Field="@nameof(FilaProcesador.Fecha)" Direction="SortDirection.Ascending" /></GridSortColumns></GridSortSettings>
+                <GridEvents TValue="FilaProcesador" OnRecordClick="ElegirFila" OnRecordDoubleClick="HomologarFila"
+                            OnActionBegin="AntesDeCambiarVista" DataBound="ActualizarVista" />
+                <GridTemplates>
+                    @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Revisión 1, hallazgo 4: una consulta pendiente todavía no confirma que el filtro no tenga coincidencias. *@
+                    <EmptyRecordTemplate><p class="muted">@(vistaDesactualizada ? "Cargando movimientos…" : "Ningún movimiento coincide con el filtro.")</p></EmptyRecordTemplate>
+                </GridTemplates>
+                <GridColumns>
+                    @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Las casillas usan el id del movimiento para que el scroll y el orden no cambien la selección. *@
+                    <GridColumn Width="54" AllowFiltering="false" AllowSorting="false">
+                        <HeaderTemplate>
+                            <input type="checkbox" aria-label="Marcar los movimientos visibles" checked="@(vista.Count>0&&vista.All(f=>seleccion.Contains(f.Id)))"
+                                   disabled="@(vista.Count==0)" @onchange="e=>MarcarVisibles((bool)e.Value!)" />
+                        </HeaderTemplate>
+                        <Template>
+                            @{var fila = (FilaProcesador)context;}
+                            <input type="checkbox" aria-label="Marcar movimiento" checked="@seleccion.Contains(fila.Id)"
+                                   class="@(actual?.Id==fila.Id?"fila-actual":fila.Pendiente?"fila-pendiente":null)"
+                                   @onchange="e=>Marcar(fila.Id,(bool)e.Value!)" @onclick:stopPropagation="true" @ondblclick:stopPropagation="true" />
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(FilaProcesador.Id)" IsPrimaryKey="true" Visible="false" AllowFiltering="false" />
+                    @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Cada columna de datos declara su campo para el orden y el filtro Excel. *@
+                    <GridColumn Field="@nameof(FilaProcesador.Fecha)" HeaderText="Fecha" Format="dd/MM/yyyy" Type="ColumnType.Date" Width="118" />
+                    <GridColumn Field="@nameof(FilaProcesador.ConceptoOriginal)" HeaderText="Concepto original" Width="180" ClipMode="ClipMode.EllipsisWithTooltip" />
+                    <GridColumn Field="@nameof(FilaProcesador.Descripcion)" HeaderText="Descripción" Width="220" ClipMode="ClipMode.EllipsisWithTooltip" />
+                    <GridColumn Field="@nameof(FilaProcesador.ConceptoEstandar)" HeaderText="Concepto estándar" Width="205">
+                        <Template>
+                            @{var fila = (FilaProcesador)context;}
+                            @if(fila.Pendiente){<span class="badge warn">@fila.ConceptoEstandar</span>}
+                            else
+                            {
+                                @fila.ConceptoEstandar
+                                @if(EsAValidar(fila.Movimiento)){<br /><span class="badge warn" title="El concepto requiere validación: la cuenta final se completa al cambiar el concepto en la conciliación externa.">Validar</span>}
+                            }
+                        </Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(FilaProcesador.Debitos)" HeaderText="Débitos" TextAlign="TextAlign.Right" Format="N2" Width="128">
+                        <Template>@{var importe = ((FilaProcesador)context).Debitos;}<span class="@(FormatoImporte.EsCero(importe)?"cero":null)">@FormatoImporte.Absoluto(importe)</span></Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(FilaProcesador.Creditos)" HeaderText="Créditos" TextAlign="TextAlign.Right" Format="N2" Width="128">
+                        <Template>@{var importe = ((FilaProcesador)context).Creditos;}<span class="@(FormatoImporte.EsCero(importe)?"cero":null)">@FormatoImporte.Absoluto(importe)</span></Template>
+                    </GridColumn>
+                    @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: la edición conserva la instancia de la fila y el desplazamiento de la grilla. *@
+                    <GridColumn Field="@nameof(FilaProcesador.ConceptoFinal)" HeaderText="Concepto final" Width="224">
+                        <Template>
+                            @{var fila = (FilaProcesador)context;}
+                            <CeldaEditable @key="fila" Clase="celda" Etiqueta="Concepto final" Valor="@fila.ConceptoFinal"
+                                           Deshabilitado="@EdicionBloqueada(fila.Movimiento)"
+                                           Guardar="valor=>GuardarCelda(fila.Movimiento,valor,esCuenta:false)" />
+                        </Template>
+                    </GridColumn>
+                    @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 2: el guardado de cuenta deja disponibles las otras celdas para seguir con Tab. *@
+                    <GridColumn Field="@nameof(FilaProcesador.CuentaFinal)" HeaderText="Cuenta final" Width="145">
+                        <Template>
+                            @{var fila = (FilaProcesador)context;}
+                            <CeldaEditable @key="fila" Clase="celda corta" Etiqueta="Cuenta final" Lista="procesador-cuentas" Valor="@fila.CuentaFinal"
+                                           Deshabilitado="@EdicionBloqueada(fila.Movimiento)"
+                                           Guardar="valor=>GuardarCelda(fila.Movimiento,valor,esCuenta:true)" />
+                        </Template>
+                    </GridColumn>
+                    @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - El campo de estado contiene el texto de la insignia para que coincida con las opciones del filtro. *@
+                    <GridColumn Field="@nameof(FilaProcesador.Conciliado)" HeaderText="Conciliado" Width="178">
+                        <Template>@{var fila = (FilaProcesador)context;}@if(fila.Movimiento.Conciliado){<span class="badge ok" title="@fila.Conciliado">@fila.Conciliado</span>}</Template>
+                    </GridColumn>
+                    <GridColumn Field="@nameof(FilaProcesador.ApareadoEn)" HeaderText="Apareado en" Width="225">
+                        <Template>@{var fila = (FilaProcesador)context;}@if(fila.Movimiento.Apareado){<span class="badge" title="@fila.Movimiento.MensajeApareado">@fila.ApareadoEn</span>}</Template>
+                    </GridColumn>
+                </GridColumns>
+            </SfGrid>
+            @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el motivo queda debajo de la grilla y se mantiene a la vista al desplazar la página. *@
+            <div class="procesador-error-celda" role="alert">
+                @if(errorCelda!=null){<div class="notice error">@errorCelda</div>}
+            </div>
+        </div>
+        @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Un solo catálogo de sugerencias sirve a todos los inputs virtualizados. *@
+        <datalist id="procesador-cuentas">
+            @foreach(var cuenta in sugerenciasCuenta)
+            {
+                <option value="@cuenta.Cuenta">@cuenta.Descripcion</option>
+            }
+        </datalist>
+        @* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - El total visible incluye todas las coincidencias aunque estén fuera del área de scroll. *@
+        <p class="note">@vista.Count.ToString("N0",ar) de @Movs.Count.ToString("N0",ar) filas. «Concepto final» y «Cuenta final» se editan en el lugar y se guardan al salir de la celda. Doble clic en una fila para homologarla. Un movimiento conciliado, o apareado en una conciliación, no se edita.</p>
     </section>
 }
 @if(dialogo==Dialogo.Homologar&&Perfil!=null&&actual!=null){<HomologarDialog IdPerfil="Perfil.Id" Valor="@actual.ConceptoOriginal" Permiso="AgrProcesador" Subtitulo="@("Perfil "+Perfil.NombreBanco)" OnCerrar="TrasHomologar" />}
@@ -112,7 +181,9 @@ else
 @if(dialogo==Dialogo.Desblindar&&ArchivoEnTrabajo!=null){<DesblindarDialog IdArchivo="ArchivoEnTrabajo.Id" Archivo="@ArchivoEnTrabajo.NombreArchivo" OnCerrar="TrasDesblindar" />}
 @if(dialogo==Dialogo.Historial&&actual!=null){<HistorialMovimientoDialog IdMovimiento="actual.Id" Descripcion="@($"{actual.Fecha:dd/MM/yyyy} · {actual.ConceptoOriginal} · movimiento {actual.Id}")" OnCerrar="()=>{dialogo=Dialogo.Ninguno;return Task.CompletedTask;}" />}
 @* Fecha: 12/11/2026 - TAREA: 00181 - Linea: 1 - El texto ya no habla de «una conciliación» en general: sólo los pares frenan la baja de movimientos *@
-@if(dialogo==Dialogo.EliminarSeleccion){<AvisoDialog Titulo="Eliminar movimientos" Mensaje="@($"¿Eliminar definitivamente {SeleccionVisible().Count.ToString("N0",ar)} movimiento(s) de «{archivoSeleccionado?.NombreArchivo}»?")" Nota="No se puede deshacer. Si alguno está en un par de conciliación (finalizada o no), no se elimina ninguno y se informa el motivo." Confirmar="Eliminar" Ocupado="ocupado" OnCerrar="TrasEliminarSeleccion" />}
+@* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - La confirmación describe los mismos movimientos y archivo que se procesarán. *@
+@if(dialogo==Dialogo.EliminarSeleccion){<AvisoDialog Titulo="Eliminar movimientos" Mensaje="@($"¿Eliminar definitivamente {loteConfirmado?.Ids.Count.ToString("N0",ar)} movimiento(s) de «{loteConfirmado?.NombreArchivo}»?")" Nota="No se puede deshacer. Si alguno está en un par de conciliación (finalizada o no), no se elimina ninguno y se informa el motivo." Confirmar="Eliminar" Ocupado="ocupado" OnCerrar="TrasEliminarSeleccion" />}
 @* Fecha: 23/10/2026 - TAREA: 00125 - Linea: 4 *@
-@if(dialogo==Dialogo.MarcarConciliados){<AvisoDialog Titulo="Marcar como conciliados" Mensaje="@($"¿Marcar como conciliados {IdsParaConciliar().Count.ToString("N0",ar)} movimiento(s) {(HaySeleccionVisible()?"seleccionado(s)":"visible(s) con el filtro actual")} de «{archivoSeleccionado?.NombreArchivo}»?")" Nota="Los que ya están en una conciliación interna o externa (en proceso o finalizada) no se marcan. Los marcados dejan de ser candidatos de otras conciliaciones." Confirmar="Marcar" Ocupado="ocupado" OnCerrar="TrasMarcarConciliados" />}
+@* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - El recuento de conciliación queda fijado cuando se abre el diálogo. *@
+@if(dialogo==Dialogo.MarcarConciliados){<AvisoDialog Titulo="Marcar como conciliados" Mensaje="@($"¿Marcar como conciliados {loteConfirmado?.Ids.Count.ToString("N0",ar)} movimiento(s) {(loteConfirmado?.TieneSeleccion==true?"seleccionado(s)":"visible(s) con el filtro actual")} de «{loteConfirmado?.NombreArchivo}»?")" Nota="Los que ya están en una conciliación interna o externa (en proceso o finalizada) no se marcan. Los marcados dejan de ser candidatos de otras conciliaciones." Confirmar="Marcar" Ocupado="ocupado" OnCerrar="TrasMarcarConciliados" />}
 @if(dialogo==Dialogo.Bloqueo){<AvisoDialog Titulo="@tituloBloqueo" Subtitulo="@archivoSeleccionado?.NombreArchivo" Mensaje="@mensajeBloqueo" Error="true" Nota="@notaBloqueo" OnCerrar="()=>dialogo=Dialogo.Ninguno" />}

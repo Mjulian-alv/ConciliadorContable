@@ -7,6 +7,8 @@ using Conciliador.Web.Services;
 using Microsoft.AspNetCore.Components;
 using Microsoft.AspNetCore.Components.Forms;
 using Microsoft.JSInterop;
+// Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Los eventos de la grilla conservan la fila activa y los gestos de la tabla anterior.
+using Syncfusion.Blazor.Grids;
 namespace Conciliador.Web.Components.Pages.Agrupador;
 public partial class Procesador
 {
@@ -21,17 +23,32 @@ public partial class Procesador
     List<ArchivoImportado> archivos = new();
     int perfilId, archivoSel;
     ArchivoSubido? subido;
-    List<MovimientoProcesado> vista = new();
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - La fuente aplica los filtros rápidos; la vista se actualiza cuando la grilla termina su consulta.
+    SfGrid<FilaProcesador>? grid;
+    List<FilaProcesador> filas = new(), vista = new();
+    bool vistaDesactualizada = true, hayFiltrosColumnas;
+    int revisionVista;
+    LoteMovimientos? loteConfirmado;
+    sealed record LoteMovimientos(int ArchivoId, string NombreArchivo, List<int> Ids, bool TieneSeleccion);
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Las sugerencias se comparten; la cuenta se verifica con una lectura nueva al guardar.
+    List<CuentaContable> sugerenciasCuenta = new();
     HashSet<int> seleccion = new();
     MovimientoProcesado? actual;
-    string filtro = "", orden = "fecha";
-    bool descendente, soloPendientes;
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Syncfusion administra el orden para que coincida con sus encabezados.
+    string filtro = "";
+    bool soloPendientes;
     // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Conceptos que requieren validación; se relee cuando cambia la lista de movimientos en pantalla
     bool soloValidar; int cantidadAValidar; HashSet<string> conceptosAValidar = new(StringComparer.OrdinalIgnoreCase); List<MovimientoProcesado>? movsDeConceptosAValidar;
     int homologados;
     decimal sumaDebitos, sumaCreditos;
     Dialogo dialogo;
     string? aviso, error, mensajeBloqueo, valorGrupo, tituloConsolidado;
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el error de edición tiene su propio ciclo y se muestra también junto a la grilla.
+    string? errorCelda;
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 2: la exclusión por movimiento y campo sobrevive al reciclado virtual de la celda.
+    readonly HashSet<(int Id, bool EsCuenta)> celdasGuardando = new();
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: si la edición afecta a un filtro rápido, se vuelve a evaluar al cambiar los filtros.
+    bool filtrosRapidosPendientes;
     bool ocupado, importando, yaHomologado;
     int paso, guardados, total;
     IReadOnlyList<IncidenciaFechaImportacion>? incidencias;
@@ -65,10 +82,14 @@ public partial class Procesador
         Work.PerfilId = perfilId;
         await CargarArchivos(Work.ArchivoId == 0 ? null : Work.ArchivoId);
         Recalcular();
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Al volver a la pantalla, el archivo en trabajo ya puede estar cargado.
+        if (Movs != null) await CargarSugerenciasCuenta();
     }
 
     async Task CambioPerfil()
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el aviso de edición pertenece al archivo en trabajo.
+        LimpiarErrorCelda();
         aviso = error = null; incidencias = null; seleccion.Clear(); actual = null;
         Work.PerfilId = perfilId; Work.LimpiarArchivo();
         await CargarArchivos(null);
@@ -83,6 +104,8 @@ public partial class Procesador
 
     async Task CargarDatos()
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: la carga empieza sin un aviso de la edición anterior.
+        LimpiarErrorCelda();
         aviso = error = null; incidencias = null;
         var perfil = Perfil; if (perfil == null || archivoSel == 0) return;
         ocupado = true;
@@ -91,8 +114,12 @@ public partial class Procesador
             int idArchivo = archivoSel;
             // Vuelve a pasar la homologación sobre los pendientes, por si se agregaron reglas desde la última carga.
             Work.Movimientos = await Task.Run(() => SesionMovimientosService.RehomologarPendientes(idArchivo, perfil));
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Sólo un cambio de archivo reinicia los filtros de columna mediante la clave de la grilla.
+            if (Work.ArchivoId != idArchivo) hayFiltrosColumnas = false;
             Work.ArchivoId = idArchivo; seleccion.Clear(); actual = null;
             Recalcular();
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - El catálogo pudo cambiar desde que se abrió el archivo anterior.
+            await CargarSugerenciasCuenta();
         }
         catch (Exception ex) { error = "No se pudo cargar el archivo: " + ex.Message; }
         finally { ocupado = false; }
@@ -100,6 +127,8 @@ public partial class Procesador
 
     async Task Elegir(InputFileChangeEventArgs e)
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: elegir otro extracto cierra el aviso de edición.
+        LimpiarErrorCelda();
         error = null; subido = null; incidencias = null;
         try { subido = await ArchivosWeb.LeerAsync(e.File); }
         catch (Exception ex) { error = ex.Message; }
@@ -107,6 +136,8 @@ public partial class Procesador
 
     async Task Importar()
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el aviso previo no acompaña al progreso de la importación.
+        LimpiarErrorCelda();
         var perfil = Perfil;
         if (perfil == null) { error = "Elegí un perfil de banco."; return; }
         if (subido == null) { error = "Elegí un archivo."; return; }
@@ -126,8 +157,12 @@ public partial class Procesador
             paso = 3; StateHasChanged();
             int idArchivo = movimientos.Count > 0 ? movimientos[0].IdArchivo : 0;
             await CargarArchivos(idArchivo);
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - El archivo importado empieza sin los filtros de columna del extracto anterior.
+            if (Work.ArchivoId != idArchivo) hayFiltrosColumnas = false;
             Work.Movimientos = movimientos; Work.ArchivoId = idArchivo; seleccion.Clear(); actual = null; subido = null;
             Recalcular();
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Las sugerencias quedan disponibles al habilitar la edición del nuevo extracto.
+            await CargarSugerenciasCuenta();
             aviso = $"Archivo leído: {movimientos.Count.ToString("N0", ar)} movimiento(s) de «{archivo.Nombre}».";
         }
         catch (FechasImportacionException ex) { incidencias = ex.Incidencias; }
@@ -141,10 +176,16 @@ public partial class Procesador
     int Porcentaje() => paso switch { 0 => 10, 1 => 30, 2 => total > 0 ? 65 + (int)(20.0 * guardados / total) : 65, _ => 95 };
 
     // ---- grilla: filtro, orden, selección y totales ----
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Mientras Syncfusion recalcula, ninguna acción puede usar una vista de filtros anterior.
     void Recalcular()
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: los filtros rápidos dan por terminada la edición anterior.
+        LimpiarErrorCelda();
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: tras recalcular ya se tomaron en cuenta las ediciones en curso de la vista.
+        filtrosRapidosPendientes = false;
+        InvalidarVista();
         var movs = Movs;
-        if (movs == null) { vista = new(); homologados = 0; sumaDebitos = sumaCreditos = 0; return; }
+        if (movs == null) { filas = new(); hayFiltrosColumnas = false; homologados = 0; sumaDebitos = sumaCreditos = 0; return; }
         homologados = movs.Count(m => !EsPendiente(m));
         sumaDebitos = movs.Sum(m => Math.Abs(m.Debitos)); sumaCreditos = movs.Sum(m => Math.Abs(m.Creditos));
         // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Insignia y filtro «Validar»
@@ -156,72 +197,202 @@ public partial class Procesador
         }
         cantidadAValidar = movs.Count(EsAValidar);
         if (cantidadAValidar == 0) soloValidar = false;
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Los filtros rápidos preparan la fuente; Syncfusion aplica después los filtros de columna y el orden.
         IEnumerable<MovimientoProcesado> q = movs;
         if (soloPendientes) q = q.Where(EsPendiente);
         if (soloValidar) q = q.Where(EsAValidar);
         var f = filtro?.Trim();
         if (!string.IsNullOrEmpty(f))
-            q = q.Where(m => Contiene(m.ConceptoOriginal, f) || Contiene(m.DescripcionOriginal, f) || Contiene(m.ConceptoEstandar, f) || Contiene(m.ConceptoFinal, f) || Contiene(m.CuentaFinal, f));
-        Func<MovimientoProcesado, object?> clave = orden switch
-        {
-            "concepto" => m => m.ConceptoOriginal, "descripcion" => m => m.DescripcionOriginal, "estandar" => m => m.ConceptoEstandar,
-            "debitos" => m => Math.Abs(m.Debitos), "creditos" => m => Math.Abs(m.Creditos), _ => m => m.Fecha
-        };
-        vista = (descendente ? q.OrderByDescending(clave) : q.OrderBy(clave)).ToList();
+            q = q.Where(m => Contiene(m.ConceptoOriginal, f) || Contiene(m.DescripcionOriginal, f) || Contiene(m.ConceptoEstandar, f) || EsPendiente(m) && Contiene("Pendiente de homologar", f) || Contiene(m.ConceptoFinal, f) || Contiene(m.CuentaFinal, f));
+        filas = q.Select(m => new FilaProcesador(m)).ToList();
     }
+
     static bool Contiene(string? texto, string f) => texto != null && texto.Contains(f, StringComparison.OrdinalIgnoreCase);
-    void Ordenar(string columna) { descendente = orden == columna && !descendente; orden = columna; Recalcular(); }
-    string Flecha(string columna) => orden != columna ? "" : descendente ? " ▼" : " ▲";
-    string ClaseFila(MovimientoProcesado m) => actual?.Id == m.Id ? "sel" : EsPendiente(m) ? "pend" : "";
-    void Marcar(int id, bool marcar) { if (marcar) seleccion.Add(id); else seleccion.Remove(id); }
-    void MarcarVisibles(bool marcar) { foreach (var m in vista) { if (marcar) seleccion.Add(m.Id); else seleccion.Remove(m.Id); } }
-    // Sólo cuenta lo que se está viendo: como en el escritorio, la baja es sobre lo seleccionado y visible.
-    List<int> SeleccionVisible() => vista.Where(m => seleccion.Contains(m.Id)).Select(m => m.Id).ToList();
 
-    // Fecha: 23/10/2026 - TAREA: 00125 - Linea: 4 - Qué se marca: la selección visible si la hay; si no, todo lo que deja pasar el filtro. Lo ya conciliado no cuenta.
-    bool HaySeleccionVisible() => vista.Any(m => seleccion.Contains(m.Id));
-    List<int> IdsParaConciliar() => (HaySeleccionVisible() ? vista.Where(m => seleccion.Contains(m.Id)) : vista)
-        .Where(m => !m.Conciliado).Select(m => m.Id).ToList();
-
-    // ---- edición en el lugar ----
-    async Task CambioConceptoFinal(MovimientoProcesado m, ChangeEventArgs e)
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Las acciones masivas esperan el resultado completo de la consulta, sin depender de las filas virtualizadas.
+    void InvalidarVista()
     {
-        string anterior = m.ConceptoFinal; string nuevo = e.Value?.ToString() ?? "";
-        // Fecha: 23/10/2026 - TAREA: 00125 - Linea: 4 - Un movimiento conciliado no se edita (como en el escritorio).
-        if (m.Conciliado) { error = "Este movimiento ya está marcado como conciliado y no se puede editar."; StateHasChanged(); return; }
-        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Un movimiento apareado en una conciliación no se edita, aunque la sesión no esté cerrada
-        if (m.Apareado) { error = m.MensajeApareado; StateHasChanged(); return; }
-        // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 2 - El historial guarda quién editó
-        try { string usuario = await Access.RequireUser("AgrProcesador"); using var aud = AuditoriaContexto.Usar(usuario: usuario); m.ConceptoFinal = nuevo; await Task.Run(() => MovimientoStorage.ActualizarConceptoFinal(m.Id, nuevo)); }
-        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Si otra sesión apareó el movimiento después de cargar la grilla, el storage lo rechaza: se revierte el valor y se marca la fila
-        catch (MovimientoApareadoException ex) { m.ConceptoFinal = anterior; m.Apareado = true; m.ApareadoEn = ex.Par.Detalle; m.MensajeApareado = ex.Message; error = ex.Message; }
-        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Revisión 1, hallazgo 1: lo que otra sesión marcó como conciliado después de cargar la grilla también se rechaza
-        catch (MovimientoConciliadoException ex) { m.ConceptoFinal = anterior; m.Conciliado = true; error = ex.Message; }
-        catch (Exception ex) { m.ConceptoFinal = anterior; error = ex is UnauthorizedAccessException ? ex.Message : "No se pudo guardar el concepto final: " + ex.Message; }
+        revisionVista++;
+        vistaDesactualizada = true;
+        vista = new();
     }
-    async Task CambioCuentaFinal(MovimientoProcesado m, ChangeEventArgs e)
+
+    void AntesDeCambiarVista(ActionEventArgs<FilaProcesador> e)
     {
-        string anterior = m.CuentaFinal; string nuevo = e.Value?.ToString() ?? "";
+        if (e.RequestType is Syncfusion.Blazor.Grids.Action.Sorting or Syncfusion.Blazor.Grids.Action.Filtering
+            or Syncfusion.Blazor.Grids.Action.ClearFiltering or Syncfusion.Blazor.Grids.Action.FilterBeforeOpen)
+        {
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: abrir el filtro también cierra el aviso, aunque la consulta todavía no cambie.
+            LimpiarErrorCelda();
+            if (e.RequestType == Syncfusion.Blazor.Grids.Action.FilterBeforeOpen) return;
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: cambiar un filtro de columna también aplica los filtros rápidos al valor editado.
+            if (filtrosRapidosPendientes && e.RequestType != Syncfusion.Blazor.Grids.Action.Sorting) Recalcular();
+            else InvalidarVista();
+        }
+    }
+
+    async Task ActualizarVista()
+    {
+        var grilla = grid;
+        if (!vistaDesactualizada || grilla == null || !ReferenceEquals(grilla.DataSource, filas)) return;
+
+        int revision = revisionVista;
+        var resultado = await grilla.GetFilteredRecordsAsync();
+        if (!ReferenceEquals(grilla, grid) || revision != revisionVista || Movs == null) return;
+
+        vista = (resultado as IEnumerable<FilaProcesador>)?.ToList() ?? new();
+        hayFiltrosColumnas = grilla.FilterSettings?.Columns?.Count > 0;
+        vistaDesactualizada = false;
+    }
+
+    async Task QuitarFiltrosColumnas()
+    {
+        if (grid == null) return;
+        InvalidarVista();
+        await grid.ClearFilteringAsync();
+        await ActualizarVista();
+    }
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Los clics de casillas y editores no cambian la fila actual ni disparan homologaciones.
+    static bool EsCeldaDeAccion(GridColumn? columna) => string.IsNullOrEmpty(columna?.Field)
+        || columna.Field is nameof(FilaProcesador.ConceptoFinal) or nameof(FilaProcesador.CuentaFinal);
+
+    void ElegirFila(RecordClickEventArgs<FilaProcesador> e)
+    {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: elegir una fila termina la acción de edición anterior.
+        if (EsCeldaDeAccion(e.Column)) return;
+        LimpiarErrorCelda();
+        actual = e.RowData?.Movimiento;
+    }
+
+    void HomologarFila(RecordDoubleClickEventArgs<FilaProcesador> e)
+    {
+        if (EsCeldaDeAccion(e.Column) || e.RowData == null || ocupado || Blindado) return;
+        actual = e.RowData.Movimiento;
+        AbrirHomologar();
+    }
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: marcar movimientos limpia el aviso de edición.
+    void Marcar(int id, bool marcar) { LimpiarErrorCelda(); if (marcar) seleccion.Add(id); else seleccion.Remove(id); }
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Marcar visibles recorre el resultado de todos los filtros, incluso fuera del scroll.
+    void MarcarVisibles(bool marcar)
+    {
+        foreach (var fila in vista) Marcar(fila.Id, marcar);
+    }
+
+    List<int> SeleccionVisible() => FilaProcesador.SeleccionVisible(vista, seleccion);
+    List<int> IdsParaConciliar() => FilaProcesador.IdsParaConciliar(vista, seleccion);
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Una falla al leer sugerencias no impide abrir el extracto; la cuenta se valida al intentar guardarla.
+    async Task CargarSugerenciasCuenta()
+    {
+        try { sugerenciasCuenta = await Task.Run(CuentaFinalService.ObtenerSugerencias); }
+        catch (Exception) { sugerenciasCuenta = new(); error = "No se pudieron cargar las sugerencias de cuentas contables."; }
+    }
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Los dos editores respetan el blindaje y los cambios concurrentes que informa el storage.
+    bool EdicionBloqueada(MovimientoProcesado m) => ocupado || Blindado || m.Conciliado || m.Apareado;
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: se redibujan los avisos sólo cuando cambia el motivo de edición.
+    void LimpiarErrorCelda() => errorCelda = null;
+
+    void MostrarErrorCelda(string? mensaje, bool cambioEnFila = false)
+    {
+        if (errorCelda == mensaje && !cambioEnFila) return;
+        errorCelda = mensaje;
+        StateHasChanged();
+    }
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: se conserva la fuente y el conjunto filtrado al guardar; la celda recibe el valor vigente.
+    async Task<string> GuardarCelda(MovimientoProcesado m, string nuevo, bool esCuenta)
+    {
+        string ValorVigente() => (esCuenta ? m.CuentaFinal : m.ConceptoFinal) ?? "";
+        var movimientos = Movs;
+        if (movimientos?.Contains(m) != true) return ValorVigente();
         // Fecha: 23/10/2026 - TAREA: 00125 - Linea: 4 - Un movimiento conciliado no se edita (como en el escritorio).
-        if (m.Conciliado) { error = "Este movimiento ya está marcado como conciliado y no se puede editar."; StateHasChanged(); return; }
-        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Un movimiento apareado en una conciliación no se edita, aunque la sesión no esté cerrada
-        if (m.Apareado) { error = m.MensajeApareado; StateHasChanged(); return; }
+        if (m.Conciliado)
+        {
+            MostrarErrorCelda("Este movimiento ya está marcado como conciliado y no se puede editar.");
+            return ValorVigente();
+        }
+        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Un movimiento apareado en una conciliación no se edita, aunque la sesión no esté cerrada.
+        if (m.Apareado)
+        {
+            MostrarErrorCelda(m.MensajeApareado);
+            return ValorVigente();
+        }
+
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 2: mientras se guarda un campo, Tab puede llevar el foco a cualquier otra celda.
+        var celda = (m.Id, esCuenta);
+        if (Blindado || !celdasGuardando.Add(celda)) return ValorVigente();
+        string anterior = ValorVigente();
+        MostrarErrorCelda(null);
+        bool requeriaValidacion = esCuenta && EsAValidar(m);
+        bool cambioEnFila = false;
+        string? motivo = null;
         try
         {
-            string usuario = await Access.RequireUser("AgrProcesador"); using var aud = AuditoriaContexto.Usar(usuario: usuario);
-            // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Se quita el chequeo que sólo miraba sesiones internas en proceso: ahora lo decide el storage para cualquier par y sesión
-            m.CuentaFinal = nuevo; await Task.Run(() => MovimientoStorage.ActualizarCuentaFinal(m.Id, nuevo));
+            // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 2 - El historial guarda quién editó.
+            string usuario = await Access.RequireUser("AgrProcesador");
+            using var aud = AuditoriaContexto.Usar(usuario: usuario);
+            if (esCuenta)
+            {
+                // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - El storage comprueba el bloqueo para cualquier par y sesión.
+                // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Sólo se guarda el código canónico y el modelo no cambia hasta que confirma la base.
+                nuevo = await Task.Run(() =>
+                {
+                    var codigo = CuentaFinalService.Validar(nuevo);
+                    MovimientoStorage.ActualizarCuentaFinal(m.Id, codigo);
+                    return codigo;
+                });
+                m.CuentaFinal = nuevo;
+            }
+            else
+            {
+                await Task.Run(() => MovimientoStorage.ActualizarConceptoFinal(m.Id, nuevo));
+                m.ConceptoFinal = nuevo;
+            }
         }
-        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Si otra sesión apareó el movimiento después de cargar la grilla, el storage lo rechaza: se revierte el valor y se marca la fila
-        catch (MovimientoApareadoException ex) { m.CuentaFinal = anterior; m.Apareado = true; m.ApareadoEn = ex.Par.Detalle; m.MensajeApareado = ex.Message; error = ex.Message; }
-        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Revisión 1, hallazgo 1: lo que otra sesión marcó como conciliado después de cargar la grilla también se rechaza
-        catch (MovimientoConciliadoException ex) { m.CuentaFinal = anterior; m.Conciliado = true; error = ex.Message; }
-        catch (Exception ex) { m.CuentaFinal = anterior; error = ex is UnauthorizedAccessException ? ex.Message : "No se pudo guardar la cuenta final: " + ex.Message; }
+        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Si otra sesión apareó el movimiento después de la carga, el storage rechaza el cambio y se marca la fila.
+        catch (MovimientoApareadoException ex)
+        {
+            m.Apareado = true; m.ApareadoEn = ex.Par.Detalle; m.MensajeApareado = motivo = ex.Message;
+            cambioEnFila = true;
+        }
+        // Fecha: 05/11/2026 - TAREA: 00162 - Linea: 2 - Revisión 1, hallazgo 1: también se bloquea lo que otra sesión marcó como conciliado después de cargar la grilla.
+        catch (MovimientoConciliadoException ex)
+        {
+            m.Conciliado = true; motivo = ex.Message; cambioEnFila = true;
+        }
+        catch (Exception ex)
+        {
+            motivo = ex is UnauthorizedAccessException ? ex.Message
+                : $"No se pudo guardar {(esCuenta ? "la cuenta final" : "el concepto final")}: {ex.Message}";
+        }
+        finally { celdasGuardando.Remove(celda); }
+
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - Revisión 1, hallazgo 1: el contador y los bloqueos se actualizan sin volver a aplicar los filtros.
+        if (ReferenceEquals(movimientos, Movs))
+        {
+            bool requiereValidacion = esCuenta && EsAValidar(m);
+            if (anterior != ValorVigente() && (!string.IsNullOrWhiteSpace(filtro) || soloValidar && requiereValidacion != requeriaValidacion))
+                filtrosRapidosPendientes = true;
+            if (requiereValidacion != requeriaValidacion)
+            {
+                cantidadAValidar += requiereValidacion ? 1 : -1;
+                cambioEnFila = true;
+            }
+            MostrarErrorCelda(motivo, cambioEnFila);
+        }
+        return ValorVigente();
     }
 
     // ---- homologar una fila ----
     void AbrirHomologar()
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el doble clic para homologar también inicia otra acción.
+        LimpiarErrorCelda();
         aviso = error = null;
         if (Perfil == null || Movs == null) { error = "Primero cargue la sesión de un archivo."; return; }
         if (actual == null) { error = "Seleccioná un movimiento de la grilla que quieras homologar."; return; }
@@ -303,16 +474,21 @@ public partial class Procesador
     async Task ExportarDetalle()
     {
         aviso = error = null;
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - La exportación usa una instantánea de las filas en el orden que devolvió la grilla.
         if (Movs == null || vista.Count == 0) { error = "No hay datos para exportar."; return; }
+        var visibles = vista;
+        int totalArchivo = Movs.Count;
+        string? archivo = ArchivoEnTrabajo?.DisplayName;
         try
         {
             await Access.Require("AgrProcesador");
             // Si la grilla está filtrada, que quede dicho en el archivo: quien lo recibe tiene que saber que no está viendo el extracto completo.
-            string filtrado = vista.Count < Movs.Count ? $" (filtrado: {vista.Count} de {Movs.Count} movimientos)" : "";
-            string titulo = $"Detalle del extracto - {DateTime.Now:dd/MM/yyyy HH:mm} - {archivoSeleccionado?.DisplayName}{filtrado}";
+            string filtrado = visibles.Count < totalArchivo ? $" (filtrado: {visibles.Count} de {totalArchivo} movimientos)" : "";
+            string titulo = $"Detalle del extracto - {DateTime.Now:dd/MM/yyyy HH:mm} - {archivo}{filtrado}";
             var encabezados = new List<string> { "Fecha", "Concepto original", "Descripción original", "Concepto estándar", "Débitos", "Créditos", "Concepto final", "Cuenta final" };
-            var filas = vista.Select(m => new object[] { m.Fecha, m.ConceptoOriginal, m.DescripcionOriginal, m.ConceptoEstandar, Math.Abs(m.Debitos), Math.Abs(m.Creditos), m.ConceptoFinal, m.CuentaFinal }).ToList();
-            var bytes = await Task.Run(() => TablaExcelExporter.ExportarBytes(encabezados, filas, titulo, "Detalle"));
+            // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Revisión 1, hallazgo 5: el Excel conserva el concepto estándar guardado, incluido el de los pendientes.
+            var detalle = visibles.Select(f => new object[] { f.Fecha, f.ConceptoOriginal, f.Descripcion, f.Movimiento.ConceptoEstandar, f.Debitos, f.Creditos, f.ConceptoFinal, f.CuentaFinal }).ToList();
+            var bytes = await Task.Run(() => TablaExcelExporter.ExportarBytes(encabezados, detalle, titulo, "Detalle"));
             await Descargar($"DetalleExtracto_{DateTime.Now:yyyyMMdd_HHmmss}.xlsx", bytes);
         }
         catch (Exception ex) { error = ex is UnauthorizedAccessException ? ex.Message : "No se pudo exportar: " + ex.Message; }
@@ -327,6 +503,8 @@ public partial class Procesador
     // Fecha: 26/10/2026 - TAREA: 00135 - Linea: 1 - Antes de pedir la confirmación se cuenta lo modificado en el archivo
     async Task PedirBorrarArchivo()
     {
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el aviso de edición se retira antes de abrir la baja.
+        LimpiarErrorCelda();
         aviso = error = null;
         var archivo = archivoSeleccionado; if (archivo == null) return;
         try { modBaja = await Task.Run(() => EliminacionMovimientosStorage.ContarModificaciones(archivo.Id)); dialogo = Dialogo.BorrarArchivo; }
@@ -352,11 +530,25 @@ public partial class Procesador
         catch (Exception ex) { error = "No se pudo borrar el archivo por un error de la base de datos: " + ex.Message; dialogo = Dialogo.Ninguno; }
         finally { ocupado = false; }
     }
-    void PedirEliminarSeleccion() { aviso = error = null; if (SeleccionVisible().Count > 0) dialogo = Dialogo.EliminarSeleccion; }
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Se fijan el archivo y los ids al pedir confirmación para que la baja ejecute lo que se mostró.
+    void PedirEliminarSeleccion() => PedirLote(Dialogo.EliminarSeleccion, SeleccionVisible());
+
+    void PedirLote(Dialogo tipo, List<int> ids)
+    {
+        var archivo = ArchivoEnTrabajo;
+        if (archivo == null || ids.Count == 0 || ocupado || dialogo != Dialogo.Ninguno) return;
+        aviso = error = null;
+        loteConfirmado = new(archivo.Id, archivo.NombreArchivo, ids, vista.Any(f => seleccion.Contains(f.Id)));
+        dialogo = tipo;
+    }
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Los cambios de filtro mientras el diálogo está abierto no alteran la baja confirmada.
     async Task TrasEliminarSeleccion(bool confirma)
     {
-        if (!confirma || archivoSeleccionado == null) { dialogo = Dialogo.Ninguno; return; }
-        var ids = SeleccionVisible(); int idArchivo = Work.ArchivoId; ocupado = true;
+        var lote = loteConfirmado;
+        loteConfirmado = null;
+        if (!confirma || lote == null || lote.ArchivoId != Work.ArchivoId) { dialogo = Dialogo.Ninguno; return; }
+        var ids = lote.Ids; int idArchivo = lote.ArchivoId; ocupado = true;
         try
         {
             string usuario = await Access.RequireUser("AgrProcesador"); using var aud = AuditoriaContexto.Usar(usuario: usuario);
@@ -374,11 +566,16 @@ public partial class Procesador
     }
 
     // Fecha: 23/10/2026 - TAREA: 00125 - Linea: 4 - Marcado manual: el storage omite lo que está en cualquier par de conciliación y devuelve el motivo.
-    void PedirMarcarConciliados() { aviso = error = null; if (IdsParaConciliar().Count > 0) dialogo = Dialogo.MarcarConciliados; }
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Sin selección visible, sólo se confirma el conjunto filtrado al abrir el diálogo.
+    void PedirMarcarConciliados() => PedirLote(Dialogo.MarcarConciliados, IdsParaConciliar());
+
+    // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - La confirmación usa el lote fijado, aunque haya cambiado el resultado visible.
     async Task TrasMarcarConciliados(bool confirma)
     {
-        if (!confirma || archivoSeleccionado == null) { dialogo = Dialogo.Ninguno; return; }
-        var ids = IdsParaConciliar(); int idArchivo = Work.ArchivoId; ocupado = true;
+        var lote = loteConfirmado;
+        loteConfirmado = null;
+        if (!confirma || lote == null || lote.ArchivoId != Work.ArchivoId) { dialogo = Dialogo.Ninguno; return; }
+        var ids = lote.Ids; int idArchivo = lote.ArchivoId; ocupado = true;
         try
         {
             string usuario = await Access.RequireUser("AgrProcesador"); using var aud = AuditoriaContexto.Usar(usuario: usuario);

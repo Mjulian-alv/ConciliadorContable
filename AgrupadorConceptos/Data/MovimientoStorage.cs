@@ -14,11 +14,21 @@ namespace AgrupadorConceptos.Data
     /// </summary>
     internal static class MovimientoStorage
     {
-        // Fecha: 15/10/2026 - TAREA: 00098 - Linea: 1 - Traer el nombre de la cuenta final (LEFT JOIN con bancos.CuentasContables)
+        // Fecha: 15/10/2026 - TAREA: 00098 - Linea: 1 - Traer el nombre de la cuenta final desde bancos.CuentasContables.
+        // Fecha: 22/12/2026 - TAREA: 00323 - Linea: 4 - La cuenta puede repetirse por centro de costo y cada movimiento debe salir una sola vez.
         private const string SelectPorArchivo =
-            $@"SELECT mov.*,cc.descripcion as nombrecuenta FROM bancos.MovimientosArchivo mov 
-            LEFT JOIN bancos.CuentasContables CC on mov.cuentafinal = cc.cuenta 
-            WHERE mov.IdArchivo = @IdArchivo";
+            @"SELECT mov.*, cc.Descripcion AS NombreCuenta
+            FROM bancos.MovimientosArchivo mov
+            -- Fecha: 22/12/2026 - TAREA: 00323 - Linea: 4 - Se prefiere el nombre sin centro y se desempata por Id, manteniendo las cuentas sin coincidencia.
+            OUTER APPLY (
+                SELECT TOP (1) Descripcion
+                FROM bancos.CuentasContables
+                WHERE Cuenta = mov.CuentaFinal
+                ORDER BY CASE WHEN ISNULL(CentroCosto, N'') = N'' THEN 0 ELSE 1 END, Id
+            ) cc
+            WHERE mov.IdArchivo = @IdArchivo
+            -- Fecha: 22/12/2026 - TAREA: 00323 - Linea: 5 - El Id conserva el orden en que se importaron las filas del extracto.
+            ORDER BY mov.Id";
 
         // Fecha: 05/09/2026 - TAREA: 00021 - Linea: 4 - Persistir tambien CuentaFinal
         // Fecha: 09/12/2026 - TAREA: 00268 - Linea: 2 - Revisión 1 (hallazgo 2): la marca se vuelve a comprobar en la sentencia que escribe la cuenta

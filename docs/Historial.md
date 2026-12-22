@@ -2063,3 +2063,29 @@ Decisiones: asientos extra propios; conviven los dos formatos; alerta informativ
 **Pedido:** «mergeá feature/00300 a main y pusheá, y publica».
 
 **Ejecutado:** merge de `feature/00300` a `main` (--no-ff) y push. Versión **1.5.0** (MENOR: funcionalidad nueva de la 00300) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.5.0.sql` (sólo registra la versión). Paquete sólo web `output/ConciliadorContable-1.5.0-web.rar`, sin los `appsettings*.json` (el módulo de asientos es sólo web; no se generó el de escritorio). Tag `v1.5.0`.
+
+## TAREA 00323 — 22/12/2026
+
+### Lo que se pidió
+
+> quiero que cambiemos la tabla del formulario web de los movimientos de los bancos de table a un control syncfusion porque necesito incorporar filtros por columnas
+
+Numeración acordada (pantalla Procesador, filtro tipo Excel):
+
+> 1. Reemplazar la tabla por una grilla Syncfusion, sin perder lo que hace hoy.
+> 2. Filtros por columna; los totales de filas, la exportación, «Marcar conciliados» y «Eliminar seleccionados» alcanzan sólo lo filtrado.
+> 3. «y agregale que la columna de cuenta final tenga validacion»: se rechaza la cuenta que no está en el catálogo; «se puede dejar vacia».
+> 4. «Corregila»: la consulta de movimientos del archivo duplicaba filas si una cuenta tenía más de un centro de costo.
+> 5. La misma consulta no fijaba el orden de las filas.
+
+Sin diseño previo: una sola pantalla existente, sin cambio de flujo.
+
+### Lo ejecutado
+
+- **Línea 1:** `Procesador.razor(.cs)` usa `SfGrid` virtualizado; `FilaProcesador.cs` (nuevo) expone los valores como se muestran; `CeldaEditable.razor` (nuevo) guarda cada celda sin mover la grilla ni el foco.
+- **Línea 2:** filtro Excel en todas las columnas de datos, que se suma al buscador, «Sólo pendientes» y «Validar»; botón «Quitar filtros de columna»; los ids de las acciones masivas se fijan al abrir la confirmación. `FiltrosSyncfusionLocalizer.cs` (nuevo) traduce el filtro.
+- **Línea 3:** `AgrupadorConceptos/Services/CuentaFinalService.cs` (nuevo) valida contra `bancos.CuentasContables` al guardar; sugerencias al escribir. Sólo en la web: el escritorio no valida.
+- **Líneas 4 y 5:** `MovimientoStorage.SelectPorArchivo` (web y escritorio) toma un solo nombre por cuenta, con preferencia por la fila sin centro de costo, y ordena por `Id`, que es el orden del extracto. El error venía de la TAREA 00098.
+- Pruebas: `ProcesadorTests.cs` (7 nuevas) y una con base en `ConceptosValidacionTests.cs` (147 en total), más prueba en el navegador con 3.000 movimientos en una base descartable.
+- Reparto: programó Codex, revisó Claude. `docs/Revisiones/00323-review-1.md` (5 hallazgos, corregidos) y `00323-review-2.md` (1 menor corregido; los 2 problemas anteriores de `SelectPorArchivo` se corrigieron después, en las líneas 4 y 5, sin tercera ronda).
+- Versión: **no se publicó**; queda en la rama `feature/00323`, sin mergear.
