@@ -48,6 +48,8 @@ builder.Services.AddScoped<AsientosCircuito>();
 var syncfusionKey=builder.Configuration["SyncfusionLicenseKey"];
 if(!string.IsNullOrWhiteSpace(syncfusionKey))Syncfusion.Licensing.SyncfusionLicenseProvider.RegisterLicense(syncfusionKey);
 builder.Services.AddSyncfusionBlazor();
+// Fecha: 22/12/2026 - TAREA: 00323 - Linea: 2 - Traducción del filtro Excel con respaldo de Syncfusion para las demás cadenas.
+builder.Services.AddSingleton<ISyncfusionStringLocalizer, FiltrosSyncfusionLocalizer>();
 builder.Services.AddRazorComponents().AddInteractiveServerComponents(o=>{o.DisconnectedCircuitRetentionPeriod=TimeSpan.FromMinutes(2);});
 builder.Services.AddRazorPages();
 builder.Services.AddRateLimiter(o=>{o.RejectionStatusCode=429;o.AddPolicy("login",context=>RateLimitPartition.GetFixedWindowLimiter(context.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new FixedWindowRateLimiterOptions{PermitLimit=10,Window=TimeSpan.FromMinutes(1),QueueLimit=0}));});

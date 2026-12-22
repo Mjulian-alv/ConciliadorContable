@@ -97,6 +97,13 @@ tr.activa:focus-visible td{outline-color:#fff}
 .grilla-conc .e-headercell{background:#f5f8f9;font-weight:600;color:#243b48}
 .grilla-conc .e-rowcell{padding-top:6px;padding-bottom:6px}
 .grilla-conc .e-rowcell .badge{margin-left:6px}
+/* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 1 - El color de la fila sigue a su id y se recupera cuando la grilla recicla filas al desplazar. */
+.grilla-procesador tr:has(.fila-actual)>td.e-rowcell{background:#dff0ee}
+.grilla-procesador tr:has(.fila-pendiente)>td.e-rowcell{background:#fff8e6}
+.grilla-procesador .e-rowcell .badge{margin-left:0}
+/* Fecha: 22/12/2026 - TAREA: 00323 - Linea: 3 - Revisión 1, hallazgo 3: el aviso inferior queda visible junto a la grilla. */
+.procesador-error-celda{position:sticky;bottom:0;z-index:6}
+.procesador-error-celda .notice{margin:0;overflow-wrap:anywhere}
 .grilla-conc .e-row .e-rowcell.e-selectionbackground{background:#0f6b66!important;color:#fff!important;font-weight:600}
 .grilla-movs .e-row .e-rowcell.e-selectionbackground{background:#a9d8d3!important;color:#12332f!important}
 .grilla-movs .e-headercell .e-checkbox-wrapper{visibility:hidden}
