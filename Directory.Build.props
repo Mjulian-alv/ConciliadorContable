@@ -8,7 +8,8 @@
     <!-- Fecha: 09/12/2026 - TAREA: 00269 - Linea: 1 - 1.2.0: MENOR porque la 00268 cambia el esquema (columna, tabla de historial y triggers). -->
     <!-- Fecha: 10/12/2026 - TAREA: 00270 - Linea: 1 - 1.3.0: MENOR porque la línea 9 de la 00268 agrega una columna (usuario del archivo externo). -->
     <!-- Fecha: 11/12/2026 - TAREA: 00276 - Linea: 1 - 1.4.1: PARCHE porque la 00275 es corrección (el Excel de PyR omitía el operador). -->
-    <Version>1.5.0</Version>
+    <!-- Fecha: 22/12/2026 - TAREA: 00325 - Linea: 1 - 1.6.0: MENOR porque la 00323 agrega filtros por columna y validación de la cuenta final. -->
+    <Version>1.6.0</Version>
     <!-- Sin el «+commit» que el SDK agrega a la versión informativa: la pantalla de ingreso y api/version muestran sólo X.Y.Z. -->
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
   </PropertyGroup>

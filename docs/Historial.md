@@ -2088,4 +2088,10 @@ Sin diseño previo: una sola pantalla existente, sin cambio de flujo.
 - **Líneas 4 y 5:** `MovimientoStorage.SelectPorArchivo` (web y escritorio) toma un solo nombre por cuenta, con preferencia por la fila sin centro de costo, y ordena por `Id`, que es el orden del extracto. El error venía de la TAREA 00098.
 - Pruebas: `ProcesadorTests.cs` (7 nuevas) y una con base en `ConceptosValidacionTests.cs` (147 en total), más prueba en el navegador con 3.000 movimientos en una base descartable.
 - Reparto: programó Codex, revisó Claude. `docs/Revisiones/00323-review-1.md` (5 hallazgos, corregidos) y `00323-review-2.md` (1 menor corregido; los 2 problemas anteriores de `SelectPorArchivo` se corrigieron después, en las líneas 4 y 5, sin tercera ronda).
-- Versión: **no se publicó**; queda en la rama `feature/00323`, sin mergear.
+- Versión: publicada en la **1.6.0** (TAREA 00325).
+
+## TAREA 00325 — 22/12/2026
+
+**Pedido:** «Mergeá y publicá» (la 00323).
+
+**Ejecutado:** merge de `feature/00323` a `main` (--no-ff) y push. Versión **1.6.0** (MENOR) en `Directory.Build.props`; fila en `docs/Versiones.md`; `docs/sql/Actualizacion_1.6.0.sql` (sólo registra la versión). Paquete sólo web `output/ConciliadorContable-1.6.0-web.rar`, sin los `appsettings*.json`; no se generó el de escritorio. Tag `v1.6.0`.
